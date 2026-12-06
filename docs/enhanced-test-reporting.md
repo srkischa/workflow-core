@@ -76,7 +76,6 @@ Each test job now produces downloadable artifacts:
 - `unit-test-results`: Unit test TRX files and logs
 - `integration-test-results`: Integration test TRX files and logs
 - `mongodb-test-results`: MongoDB-specific test results
-- `mysql-test-results`: MySQL-specific test results
 - `postgresql-test-results`: PostgreSQL-specific test results
 - `redis-test-results`: Redis-specific test results
 - `sqlserver-test-results`: SQL Server-specific test results
@@ -100,7 +99,6 @@ test-results/
 ├── UnitTests.trx
 ├── IntegrationTests.trx
 ├── MongoDBTests.trx
-├── MySQLTests.trx
 ├── PostgreSQLTests.trx
 ├── RedisTests.trx
 ├── SQLServerTests.trx

@@ -141,7 +141,6 @@ There are several persistence providers available as separate Nuget packages.
 * [SQL Server](src/providers/WorkflowCore.Persistence.SqlServer)
 * [PostgreSQL](src/providers/WorkflowCore.Persistence.PostgreSQL)
 * [Sqlite](src/providers/WorkflowCore.Persistence.Sqlite)
-* [MySQL](src/providers/WorkflowCore.Persistence.MySQL)
 * [Redis](src/providers/WorkflowCore.Providers.Redis)
 * [Oracle](src/providers/WorkflowCore.Persistence.Oracle)
 

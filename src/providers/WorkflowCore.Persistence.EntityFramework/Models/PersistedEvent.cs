@@ -12,12 +12,12 @@ namespace WorkflowCore.Persistence.EntityFramework.Models
         public Guid EventId { get; set; }                
 
         [MaxLength(200)]
-        public string EventName { get; set; }
+        public string? EventName { get; set; }
 
         [MaxLength(200)]
-        public string EventKey { get; set; }
+        public string? EventKey { get; set; }
 
-        public string EventData { get; set; }
+        public string? EventData { get; set; }
 
         public DateTime EventTime { get; set; }
 

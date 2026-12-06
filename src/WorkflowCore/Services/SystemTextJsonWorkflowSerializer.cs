@@ -28,6 +28,11 @@ namespace WorkflowCore.Services
                 ? new JsonSerializerOptions { PropertyNameCaseInsensitive = true }
                 : new JsonSerializerOptions(options);
 
+            // Workflow definitions and persisted payloads have historically used
+            // enum names, so keep that wire format with the System.Text.Json default.
+            if (!_options.Converters.Any(x => x is JsonStringEnumConverter))
+                _options.Converters.Add(new JsonStringEnumConverter());
+
             if (!_options.Converters.Any(x => x.CanConvert(typeof(object))))
                 _options.Converters.Insert(0, new WorkflowObjectJsonConverter());
 

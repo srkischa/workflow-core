@@ -1,8 +1,6 @@
 using System;
 using Azure;
 using Azure.Data.Tables;
-using WorkflowCore.Interface;
-using WorkflowCore.Models;
 
 namespace WorkflowCore.Providers.Azure.Models
 {
@@ -24,44 +22,5 @@ namespace WorkflowCore.Providers.Azure.Models
         public string ExternalWorkerId { get; set; }
         public DateTime? ExternalTokenExpiry { get; set; }
 
-        public static SubscriptionTableEntity FromInstance(EventSubscription instance, IWorkflowSerializer serializer)
-        {
-            return new SubscriptionTableEntity
-            {
-                PartitionKey = "subscription",
-                RowKey = instance.Id,
-                WorkflowId = instance.WorkflowId,
-                StepId = instance.StepId,
-                ExecutionPointerId = instance.ExecutionPointerId,
-                EventName = instance.EventName,
-                EventKey = instance.EventKey,
-                SubscribeAsOf = EnsureUtc(instance.SubscribeAsOf),
-                ExternalToken = instance.ExternalToken,
-                ExternalWorkerId = instance.ExternalWorkerId,
-                ExternalTokenExpiry = instance.ExternalTokenExpiry.HasValue ? EnsureUtc(instance.ExternalTokenExpiry.Value) : (DateTime?)null,
-                SubscriptionData = serializer.Serialize(instance.SubscriptionData),
-            };
-        }
-
-        private static DateTime EnsureUtc(DateTime dt) =>
-            dt.Kind == DateTimeKind.Utc ? dt : DateTime.SpecifyKind(dt, DateTimeKind.Utc);
-
-        public static EventSubscription ToInstance(SubscriptionTableEntity entity, IWorkflowSerializer serializer)
-        {
-            return new EventSubscription
-            {
-                Id = entity.RowKey,
-                WorkflowId = entity.WorkflowId,
-                StepId = entity.StepId,
-                ExecutionPointerId = entity.ExecutionPointerId,
-                EventName = entity.EventName,
-                EventKey = entity.EventKey,
-                SubscribeAsOf = entity.SubscribeAsOf,
-                ExternalToken = entity.ExternalToken,
-                ExternalWorkerId = entity.ExternalWorkerId,
-                ExternalTokenExpiry = entity.ExternalTokenExpiry,
-                SubscriptionData = serializer.Deserialize(entity.SubscriptionData, typeof(object)),
-            };
-        }
     }
 }

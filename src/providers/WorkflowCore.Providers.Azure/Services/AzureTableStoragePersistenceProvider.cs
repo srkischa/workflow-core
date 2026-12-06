@@ -77,14 +77,14 @@ namespace WorkflowCore.Providers.Azure.Services
         public async Task<string> CreateNewWorkflow(WorkflowInstance workflow, CancellationToken cancellationToken = default)
         {
             workflow.Id = Guid.NewGuid().ToString();
-            var entity = WorkflowTableEntity.FromInstance(workflow, _serializer);
+            var entity = AzurePersistenceMapper.ToWorkflowTableEntity(workflow, _serializer);
             await _workflowTable.Value.AddEntityAsync(entity, cancellationToken);
             return workflow.Id;
         }
 
         public async Task PersistWorkflow(WorkflowInstance workflow, CancellationToken cancellationToken = default)
         {
-            var entity = WorkflowTableEntity.FromInstance(workflow, _serializer);
+            var entity = AzurePersistenceMapper.ToWorkflowTableEntity(workflow, _serializer);
             await _workflowTable.Value.UpsertEntityAsync(entity, TableUpdateMode.Replace, cancellationToken);
         }
 
@@ -130,7 +130,7 @@ namespace WorkflowCore.Providers.Azure.Services
             try
             {
                 var response = await _workflowTable.Value.GetEntityAsync<WorkflowTableEntity>("workflow", id, cancellationToken: cancellationToken);
-                return WorkflowTableEntity.ToInstance(response.Value, _serializer);
+                return AzurePersistenceMapper.ToWorkflowInstance(response.Value, _serializer);
             }
             catch (RequestFailedException ex) when (ex.Status == 404)
             {
@@ -190,13 +190,13 @@ namespace WorkflowCore.Providers.Azure.Services
                 await enumerator.DisposeAsync();
             }
 
-            return entities.Skip(skip).Take(take).Select(x => WorkflowTableEntity.ToInstance(x, _serializer));
+            return entities.Skip(skip).Take(take).Select(x => AzurePersistenceMapper.ToWorkflowInstance(x, _serializer));
         }
 
         public async Task<string> CreateEvent(Event newEvent, CancellationToken cancellationToken = default)
         {
             newEvent.Id = Guid.NewGuid().ToString();
-            var entity = EventTableEntity.FromInstance(newEvent, _serializer);
+            var entity = AzurePersistenceMapper.ToEventTableEntity(newEvent, _serializer);
             await _eventTable.Value.AddEntityAsync(entity, cancellationToken);
             return newEvent.Id;
         }
@@ -206,7 +206,7 @@ namespace WorkflowCore.Providers.Azure.Services
             try
             {
                 var response = await _eventTable.Value.GetEntityAsync<EventTableEntity>("event", id, cancellationToken: cancellationToken);
-                return EventTableEntity.ToInstance(response.Value, _serializer);
+                return AzurePersistenceMapper.ToEvent(response.Value, _serializer);
             }
             catch (RequestFailedException ex) when (ex.Status == 404)
             {
@@ -299,7 +299,7 @@ namespace WorkflowCore.Providers.Azure.Services
         public async Task<string> CreateEventSubscription(EventSubscription subscription, CancellationToken cancellationToken = default)
         {
             subscription.Id = Guid.NewGuid().ToString();
-            var entity = SubscriptionTableEntity.FromInstance(subscription, _serializer);
+            var entity = AzurePersistenceMapper.ToSubscriptionTableEntity(subscription, _serializer);
             await _subscriptionTable.Value.AddEntityAsync(entity, cancellationToken);
             return subscription.Id;
         }
@@ -320,7 +320,7 @@ namespace WorkflowCore.Providers.Azure.Services
                 {
                     foreach (var entity in enumerator.Current.Values)
                     {
-                        result.Add(SubscriptionTableEntity.ToInstance(entity, _serializer));
+                        result.Add(AzurePersistenceMapper.ToEventSubscription(entity, _serializer));
                     }
                 }
             }
@@ -341,7 +341,7 @@ namespace WorkflowCore.Providers.Azure.Services
             try
             {
                 var response = await _subscriptionTable.Value.GetEntityAsync<SubscriptionTableEntity>("subscription", eventSubscriptionId, cancellationToken: cancellationToken);
-                return SubscriptionTableEntity.ToInstance(response.Value, _serializer);
+                return AzurePersistenceMapper.ToEventSubscription(response.Value, _serializer);
             }
             catch (RequestFailedException ex) when (ex.Status == 404)
             {

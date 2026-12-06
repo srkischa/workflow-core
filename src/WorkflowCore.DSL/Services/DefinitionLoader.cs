@@ -535,7 +535,7 @@ namespace WorkflowCore.Services.DefinitionStorage
                     {
                         if (prop.Key.StartsWith("@"))
                         {
-                            var exprText = Convert.ToString(prop.Value);
+                            var exprText = System.Convert.ToString(prop.Value);
                             if (!compiledExpressions.ContainsKey(exprText))
                             {
                                 LambdaExpression sourceExpr;
@@ -576,7 +576,7 @@ namespace WorkflowCore.Services.DefinitionStorage
                         {
                             if (key.StartsWith("@"))
                             {
-                                var exprText = Convert.ToString(dictionary[key]);
+                                var exprText = System.Convert.ToString(dictionary[key]);
                                 object resolvedValue;
                                 try
                                 {
@@ -620,7 +620,7 @@ namespace WorkflowCore.Services.DefinitionStorage
             {
                 var copy = new Dictionary<string, object>();
                 foreach (DictionaryEntry item in untypedDictionary)
-                    copy[Convert.ToString(item.Key)] = CloneInputGraph(item.Value);
+                    copy[System.Convert.ToString(item.Key)] = CloneInputGraph(item.Value);
                 return copy;
             }
 

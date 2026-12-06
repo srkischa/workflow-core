@@ -10,10 +10,10 @@ namespace WorkflowCore.Persistence.EntityFramework.Models
         public long PersistenceId { get; set; }
 
         [MaxLength(200)]
-        public string CommandName { get; set; }
+        public string? CommandName { get; set; }
 
         [MaxLength(500)]
-        public string Data { get; set; }
+        public string? Data { get; set; }
         
         public long ExecuteTime { get; set; }
     }

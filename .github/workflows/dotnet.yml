@@ -99,36 +99,6 @@ jobs:
         with:
           name: mongodb-test-results
           path: test-results/
-  MySQL-Tests:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v2
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: | 
-            10.0.x
-            11.0.x
-      - name: Restore dependencies
-        run: dotnet restore
-      - name: Build
-        run: dotnet build --no-restore
-      - name: MySQL Tests
-        run: dotnet test test/WorkflowCore.Tests.MySQL --no-build --verbosity detailed --logger "trx;LogFileName=MySQLTests.trx" --logger "console;verbosity=detailed" --results-directory ./test-results -p:ParallelizeTestCollections=false
-      - name: Publish Test Results
-        uses: dorny/test-reporter@v1
-        if: success() || failure()
-        with:
-          name: MySQL Test Results
-          path: test-results/*.trx
-          reporter: dotnet-trx
-          fail-on-error: false
-      - name: Upload Test Results
-        uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: mysql-test-results
-          path: test-results/
   PostgreSQL-Tests:
     runs-on: ubuntu-latest
     steps:

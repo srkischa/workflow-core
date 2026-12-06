@@ -1,8 +1,6 @@
 using System;
 using Azure;
 using Azure.Data.Tables;
-using WorkflowCore.Interface;
-using WorkflowCore.Models;
 
 namespace WorkflowCore.Providers.Azure.Models
 {
@@ -24,44 +22,5 @@ namespace WorkflowCore.Providers.Azure.Models
         public DateTime CreateTime { get; set; }
         public DateTime? CompleteTime { get; set; }
 
-        public static WorkflowTableEntity FromInstance(WorkflowInstance instance, IWorkflowSerializer serializer)
-        {
-            return new WorkflowTableEntity
-            {
-                PartitionKey = "workflow",
-                RowKey = instance.Id,
-                WorkflowDefinitionId = instance.WorkflowDefinitionId,
-                Version = instance.Version,
-                Description = instance.Description,
-                Reference = instance.Reference,
-                NextExecution = instance.NextExecution,
-                Status = (int)instance.Status,
-                CreateTime = EnsureUtc(instance.CreateTime),
-                CompleteTime = instance.CompleteTime.HasValue ? EnsureUtc(instance.CompleteTime.Value) : (DateTime?)null,
-                Data = serializer.Serialize(instance.Data),
-                ExecutionPointers = serializer.Serialize(instance.ExecutionPointers),
-            };
-        }
-
-        private static DateTime EnsureUtc(DateTime dt) =>
-            dt.Kind == DateTimeKind.Utc ? dt : DateTime.SpecifyKind(dt, DateTimeKind.Utc);
-
-        public static WorkflowInstance ToInstance(WorkflowTableEntity entity, IWorkflowSerializer serializer)
-        {
-            return new WorkflowInstance
-            {
-                Id = entity.RowKey,
-                WorkflowDefinitionId = entity.WorkflowDefinitionId,
-                Version = entity.Version,
-                Description = entity.Description,
-                Reference = entity.Reference,
-                NextExecution = entity.NextExecution,
-                Status = (WorkflowStatus)entity.Status,
-                CreateTime = entity.CreateTime,
-                CompleteTime = entity.CompleteTime,
-                Data = serializer.Deserialize(entity.Data, typeof(object)),
-                ExecutionPointers = serializer.Deserialize<ExecutionPointerCollection>(entity.ExecutionPointers),
-            };
-        }
     }
 }

@@ -14,21 +14,21 @@ namespace WorkflowCore.Persistence.EntityFramework.Models
         public Guid InstanceId { get; set; }
 
         [MaxLength(200)]
-        public string WorkflowDefinitionId { get; set; }
+        public string? WorkflowDefinitionId { get; set; }
 
         public int Version { get; set; }
 
         [MaxLength(500)]
-        public string Description { get; set; }
+        public string? Description { get; set; }
 
         [MaxLength(200)]
-        public string Reference { get; set; }
+        public string? Reference { get; set; }
 
         public virtual PersistedExecutionPointerCollection ExecutionPointers { get; set; } = new PersistedExecutionPointerCollection();
 
         public long? NextExecution { get; set; }
 
-        public string Data { get; set; }
+        public string? Data { get; set; }
 
         public DateTime CreateTime { get; set; }
 

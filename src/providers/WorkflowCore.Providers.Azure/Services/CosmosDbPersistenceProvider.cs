@@ -66,21 +66,21 @@ namespace WorkflowCore.Providers.Azure.Services
         public async Task<string> CreateEvent(Event newEvent, CancellationToken cancellationToken)
         {
             newEvent.Id = Guid.NewGuid().ToString();
-            var result = await _eventContainer.Value.CreateItemAsync(PersistedEvent.FromInstance(newEvent, _serializer), cancellationToken: cancellationToken);
+            var result = await _eventContainer.Value.CreateItemAsync(AzurePersistenceMapper.ToPersistedEvent(newEvent, _serializer), cancellationToken: cancellationToken);
             return result.Resource.id;
         }
 
         public async Task<string> CreateEventSubscription(EventSubscription subscription, CancellationToken cancellationToken)
         {
             subscription.Id = Guid.NewGuid().ToString();
-            var result = await _subscriptionContainer.Value.CreateItemAsync(PersistedSubscription.FromInstance(subscription, _serializer), cancellationToken: cancellationToken);
+            var result = await _subscriptionContainer.Value.CreateItemAsync(AzurePersistenceMapper.ToPersistedSubscription(subscription, _serializer), cancellationToken: cancellationToken);
             return result.Resource.id;
         }
 
         public async Task<string> CreateNewWorkflow(WorkflowInstance workflow, CancellationToken cancellationToken)
         {
             workflow.Id = Guid.NewGuid().ToString();
-            var result = await _workflowContainer.Value.CreateItemAsync(PersistedWorkflow.FromInstance(workflow, _serializer), cancellationToken: cancellationToken);
+            var result = await _workflowContainer.Value.CreateItemAsync(AzurePersistenceMapper.ToPersistedWorkflow(workflow, _serializer), cancellationToken: cancellationToken);
             return result.Resource.id;
         }
 
@@ -92,7 +92,7 @@ namespace WorkflowCore.Providers.Azure.Services
         public async Task<Event> GetEvent(string id, CancellationToken cancellationToken)
         {
             var resp = await _eventContainer.Value.ReadItemAsync<PersistedEvent>(id, new PartitionKey(id), cancellationToken: cancellationToken);
-            return PersistedEvent.ToInstance(resp.Resource, _serializer);
+            return AzurePersistenceMapper.ToEvent(resp.Resource, _serializer);
         }
 
         public async Task<IEnumerable<string>> GetEvents(string eventName, string eventKey, DateTime asOf, CancellationToken cancellationToken)
@@ -126,7 +126,7 @@ namespace WorkflowCore.Providers.Azure.Services
                 {
                     foreach (var item in await feedIterator.ReadNextAsync(cancellationToken))
                     {
-                        eventSubscription = PersistedSubscription.ToInstance(item, _serializer);
+                        eventSubscription = AzurePersistenceMapper.ToEventSubscription(item, _serializer);
                     }
                 }
             }
@@ -178,7 +178,7 @@ namespace WorkflowCore.Providers.Azure.Services
         public async Task<EventSubscription> GetSubscription(string eventSubscriptionId, CancellationToken cancellationToken)
         {
             var resp = await _subscriptionContainer.Value.ReadItemAsync<PersistedSubscription>(eventSubscriptionId, new PartitionKey(eventSubscriptionId), cancellationToken: cancellationToken);
-            return PersistedSubscription.ToInstance(resp.Resource, _serializer);
+            return AzurePersistenceMapper.ToEventSubscription(resp.Resource, _serializer);
         }
 
         public async Task<IEnumerable<EventSubscription>> GetSubscriptions(string eventName, string eventKey, DateTime asOf, CancellationToken cancellationToken)
@@ -192,7 +192,7 @@ namespace WorkflowCore.Providers.Azure.Services
                 {
                     foreach (var item in await feedIterator.ReadNextAsync(cancellationToken))
                     {
-                        subscriptions.Add(PersistedSubscription.ToInstance(item, _serializer));
+                        subscriptions.Add(AzurePersistenceMapper.ToEventSubscription(item, _serializer));
                     }
                 }
             }
@@ -203,7 +203,7 @@ namespace WorkflowCore.Providers.Azure.Services
         public async Task<WorkflowInstance> GetWorkflowInstance(string Id, CancellationToken cancellationToken)
         {
             var result = await _workflowContainer.Value.ReadItemAsync<PersistedWorkflow>(Id, new PartitionKey(Id), cancellationToken: cancellationToken);
-            return PersistedWorkflow.ToInstance(result.Resource, _serializer);
+            return AzurePersistenceMapper.ToWorkflowInstance(result.Resource, _serializer);
         }
 
         public Task<IEnumerable<WorkflowInstance>> GetWorkflowInstances(WorkflowStatus? status, string type, DateTime? createdFrom, DateTime? createdTo, int skip, int take)
@@ -237,7 +237,7 @@ namespace WorkflowCore.Providers.Azure.Services
 
         public async Task PersistWorkflow(WorkflowInstance workflow, CancellationToken cancellationToken)
         {
-            await _workflowContainer.Value.UpsertItemAsync(PersistedWorkflow.FromInstance(workflow, _serializer), cancellationToken: cancellationToken);
+            await _workflowContainer.Value.UpsertItemAsync(AzurePersistenceMapper.ToPersistedWorkflow(workflow, _serializer), cancellationToken: cancellationToken);
         }
 
         public async Task PersistWorkflow(WorkflowInstance workflow, List<EventSubscription> subscriptions, CancellationToken cancellationToken = default)

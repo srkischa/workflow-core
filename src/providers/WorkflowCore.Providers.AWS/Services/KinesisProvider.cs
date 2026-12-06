@@ -44,7 +44,7 @@ namespace WorkflowCore.Providers.AWS.Services
 
         public async Task PublishNotification(LifeCycleEvent evt)
         {
-            using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(_serializer.Serialize(evt, typeof(LifeCycleEvent))))
+            using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(_serializer.Serialize(evt, typeof(LifeCycleEvent)))))
             {
                 var response = await _client.PutRecordAsync(new PutRecordRequest
                 {

@@ -1,4 +1,5 @@
 ﻿using Microsoft.Extensions.Logging;
+using WorkflowCore.Interface;
 using WorkflowCore.Models;
 using WorkflowCore.Providers.Redis.Services;
 

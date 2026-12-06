@@ -31,46 +31,36 @@
     <PackageVersion Include="Microsoft.Azure.Cosmos" Version="3.40.0" />
     <PackageVersion Include="Microsoft.Data.SqlClient" Version="5.1.6" />
     <PackageVersion Update="Microsoft.Data.SqlClient" Version="5.1.5" Condition="'$(MSBuildProjectName)' == 'WorkflowCore.LockProviders.SqlServer'" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="9.*" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="9.*" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="9.*" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="9.*" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Tools" Version="9.*" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.14" />
     <PackageVersion Include="Microsoft.Extensions.AI.Abstractions" Version="10.10.1" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="8.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="8.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="8.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="3.1.0" />
-    <PackageVersion Update="Microsoft.Extensions.DependencyInjection" Version="3.1.2" Condition="'$(MSBuildProjectName)' == 'WorkflowCore.Sample01'" />
-    <PackageVersion Update="Microsoft.Extensions.DependencyInjection" Version="8.0.0" Condition="'$(MSBuildProjectName)' == 'WorkflowCore.Sample.AzureFoundry'" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="3.1.0" />
-    <PackageVersion Update="Microsoft.Extensions.DependencyInjection.Abstractions" Version="2.2.0" Condition="'$(MSBuildProjectName)' == 'WorkflowCore'" />
-    <PackageVersion Update="Microsoft.Extensions.DependencyInjection.Abstractions" Version="3.1.2" Condition="'$(MSBuildProjectName)' == 'WorkflowCore.Sample01'" />
-    <PackageVersion Update="Microsoft.Extensions.DependencyInjection.Abstractions" Version="8.0.2" Condition="'$(MSBuildProjectName)' == 'WorkflowCore.AI.AzureFoundry'" />
-    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="2.2.0" />
-    <PackageVersion Include="Microsoft.Extensions.Logging" Version="3.1.0" />
-    <PackageVersion Update="Microsoft.Extensions.Logging" Version="3.1.2" Condition="'$(MSBuildProjectName)' == 'WorkflowCore.Sample01'" />
-    <PackageVersion Update="Microsoft.Extensions.Logging" Version="8.0.0" Condition="'$(MSBuildProjectName)' == 'WorkflowCore.Sample.AzureFoundry'" />
-    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="2.2.0" />
-    <PackageVersion Update="Microsoft.Extensions.Logging.Abstractions" Version="3.1.0" Condition="'$(MSBuildProjectName)' == 'WorkflowCore.Users'" />
-    <PackageVersion Update="Microsoft.Extensions.Logging.Abstractions" Version="3.1.0" Condition="'$(MSBuildProjectName)' == 'WorkflowCore.WebAPI'" />
-    <PackageVersion Update="Microsoft.Extensions.Logging.Abstractions" Version="3.1.2" Condition="'$(MSBuildProjectName)' == 'WorkflowCore.Sample01'" />
-    <PackageVersion Update="Microsoft.Extensions.Logging.Abstractions" Version="8.0.3" Condition="'$(MSBuildProjectName)' == 'WorkflowCore.AI.AzureFoundry'" />
-    <PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="6.0.0" />
-    <PackageVersion Update="Microsoft.Extensions.Logging.Console" Version="3.1.0" Condition="'$(MSBuildProjectName)' == 'WorkflowCore.Sample18'" />
-    <PackageVersion Update="Microsoft.Extensions.Logging.Console" Version="3.1.0" Condition="'$(MSBuildProjectName)' == 'WorkflowCore.Sample19'" />
-    <PackageVersion Update="Microsoft.Extensions.Logging.Console" Version="3.1.2" Condition="'$(MSBuildProjectName)' == 'WorkflowCore.Sample01'" />
-    <PackageVersion Update="Microsoft.Extensions.Logging.Console" Version="3.1.2" Condition="'$(MSBuildProjectName)' == 'WorkflowCore.Sample02'" />
-    <PackageVersion Update="Microsoft.Extensions.Logging.Console" Version="3.1.2" Condition="'$(MSBuildProjectName)' == 'WorkflowCore.Sample03'" />
-    <PackageVersion Update="Microsoft.Extensions.Logging.Console" Version="3.1.2" Condition="'$(MSBuildProjectName)' == 'WorkflowCore.Sample04'" />
-    <PackageVersion Update="Microsoft.Extensions.Logging.Console" Version="8.0.0" Condition="'$(MSBuildProjectName)' == 'WorkflowCore.Sample.AzureFoundry'" />
-    <PackageVersion Include="Microsoft.Extensions.Logging.Debug" Version="3.1.0" />
-    <PackageVersion Update="Microsoft.Extensions.Logging.Debug" Version="3.1.2" Condition="'$(MSBuildProjectName)' == 'WorkflowCore.Sample01'" />
-    <PackageVersion Update="Microsoft.Extensions.Logging.Debug" Version="3.1.2" Condition="'$(MSBuildProjectName)' == 'WorkflowCore.Sample02'" />
-    <PackageVersion Update="Microsoft.Extensions.Logging.Debug" Version="3.1.2" Condition="'$(MSBuildProjectName)' == 'WorkflowCore.Sample03'" />
-    <PackageVersion Update="Microsoft.Extensions.Logging.Debug" Version="3.1.2" Condition="'$(MSBuildProjectName)' == 'WorkflowCore.Sample04'" />
-    <PackageVersion Include="Microsoft.Extensions.ObjectPool" Version="2.2.0" />
-    <PackageVersion Include="Microsoft.Extensions.Options" Version="8.0.2" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="10.0.0" />
+    <PackageVersion Update="Microsoft.Extensions.Configuration" Version="11.0.0" Condition="'$(TargetFramework)' == 'net11.0'" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.0" />
+    <PackageVersion Update="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="11.0.0" Condition="'$(TargetFramework)' == 'net11.0'" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="10.0.0" />
+    <PackageVersion Update="Microsoft.Extensions.Configuration.Json" Version="11.0.0" Condition="'$(TargetFramework)' == 'net11.0'" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
+    <PackageVersion Update="Microsoft.Extensions.DependencyInjection" Version="11.0.0" Condition="'$(TargetFramework)' == 'net11.0'" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
+    <PackageVersion Update="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.0" Condition="'$(TargetFramework)' == 'net11.0'" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.0" />
+    <PackageVersion Update="Microsoft.Extensions.Hosting.Abstractions" Version="11.0.0" Condition="'$(TargetFramework)' == 'net11.0'" />
+    <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.0" />
+    <PackageVersion Update="Microsoft.Extensions.Logging" Version="11.0.0" Condition="'$(TargetFramework)' == 'net11.0'" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
+    <PackageVersion Update="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0" Condition="'$(TargetFramework)' == 'net11.0'" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="10.0.0" />
+    <PackageVersion Update="Microsoft.Extensions.Logging.Console" Version="11.0.0" Condition="'$(TargetFramework)' == 'net11.0'" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
+    <PackageVersion Update="Microsoft.Extensions.Logging.Debug" Version="11.0.0" Condition="'$(TargetFramework)' == 'net11.0'" />
+    <PackageVersion Include="Microsoft.Extensions.ObjectPool" Version="10.0.0" />
+    <PackageVersion Update="Microsoft.Extensions.ObjectPool" Version="11.0.0" Condition="'$(TargetFramework)' == 'net11.0'" />
+    <PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.0" />
+    <PackageVersion Update="Microsoft.Extensions.Options" Version="11.0.0" Condition="'$(TargetFramework)' == 'net11.0'" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.4.0" />
     <PackageVersion Update="Microsoft.NET.Test.Sdk" Version="15.5.0" Condition="'$(MSBuildProjectName)' == 'WorkflowCore.TestSample01'" />
     <PackageVersion Include="Microsoft.VisualStudio.Azure.Containers.Tools.Targets" Version="1.0.2105168" />
@@ -78,21 +68,19 @@
     <PackageVersion Include="MongoDB.Driver" Version="3.4.0" />
     <PackageVersion Include="Moq" Version="4.7.145" />
     <PackageVersion Include="NEST" Version="7.14.1" />
-    <PackageVersion Include="Npgsql" Version="9.*" />
-    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="9.*" />
+    <PackageVersion Include="Npgsql" Version="10.0.0" />
+    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.0" />
     <PackageVersion Include="NUnit" Version="3.9.0" />
     <PackageVersion Update="NUnit" Version="3.6.1" Condition="'$(MSBuildProjectName)' == 'WorkflowCore.TestAssets'" />
     <PackageVersion Include="NUnit3TestAdapter" Version="3.9.0" />
     <PackageVersion Include="OpenTelemetry.Api" Version="1.17.0" />
-    <PackageVersion Include="Oracle.EntityFrameworkCore" Version="9.*" />
+    <PackageVersion Include="Oracle.EntityFrameworkCore" Version="10.23.26400" />
     <PackageVersion Include="Polly" Version="7.2.1" />
-    <PackageVersion Include="Pomelo.EntityFrameworkCore.MySql" Version="9.*" />
     <PackageVersion Include="RabbitMQ.Client" Version="7.0.0" />
     <PackageVersion Include="RavenDB.Client" Version="5.1.2" />
     <PackageVersion Include="RedLock.net" Version="2.2.0" />
     <PackageVersion Include="SharpYaml" Version="1.6.5" />
     <PackageVersion Include="Squadron.Mongo" Version="1.0.1" />
-    <PackageVersion Include="Squadron.MySql" Version="1.0.1" />
     <PackageVersion Include="Squadron.PostgreSql" Version="1.0.1" />
     <PackageVersion Include="Squadron.Redis" Version="1.0.1" />
     <PackageVersion Include="Squadron.SqlServer" Version="1.0.1" />
