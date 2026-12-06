@@ -17,13 +17,7 @@ namespace WorkflowCore.Persistence.Oracle.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-#if NET6_0  
-                .HasAnnotation("ProductVersion", "7.0.0")
-#elif NET8_0
                 .HasAnnotation("ProductVersion", "9.0.9")
-#else
-                .HasAnnotation("ProductVersion", "9.0.9")
-#endif
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             OracleModelBuilderExtensions.UseIdentityColumns(modelBuilder, 1L, 1);

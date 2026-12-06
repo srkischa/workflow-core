@@ -10,7 +10,7 @@ This sample demonstrates how to use the **WorkflowCore.AI.AzureFoundry** extensi
 
 ## Prerequisites
 
-- .NET 8.0 or later
+- .NET 10 or .NET 11 SDK
 - Azure AI Foundry resource with deployed models (e.g., gpt-4o)
 - API Key from your Azure AI resource
 

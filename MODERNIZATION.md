@@ -21,4 +21,4 @@ The serializer API and persisted-data migration guidance will be updated alongsi
 
 ## Current status
 
-The modernization direction is recorded here and in the project documentation. The code and package targets have not yet been migrated by this documentation change.
+Core, extension, provider, sample, and test projects now target `net10.0` and `net11.0`; older target frameworks have been removed. The JSON serializer migration has not started yet and will be handled separately.

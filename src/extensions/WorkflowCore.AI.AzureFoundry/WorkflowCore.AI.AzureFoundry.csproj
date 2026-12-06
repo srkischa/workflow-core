@@ -3,7 +3,7 @@
   <PropertyGroup>
     <AssemblyTitle>Workflow Core extensions for Azure AI Foundry</AssemblyTitle>
     <Authors>Daniel Gerlag</Authors>
-    <TargetFramework>netstandard2.0</TargetFramework>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <AssemblyName>WorkflowCore.AI.AzureFoundry</AssemblyName>
     <PackageId>WorkflowCore.AI.AzureFoundry</PackageId>
     <PackageTags>workflow;.NET;Core;WorkflowCore;AI;Azure;Foundry;LLM;Agent</PackageTags>
