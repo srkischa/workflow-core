@@ -2,7 +2,13 @@
 
 [<img src="https://api.gitsponsors.com/api/badge/img?id=73864802" height="20">](https://api.gitsponsors.com/api/badge/link?p=xj6mObb7nZAJGyuABfd8nD5XWf3SE4oUfw0vmCgSiJeIfNlzJAej0FWX8oFdYm6D7bvZpCf6qANVBNPWid4dRQ==)
 
-Workflow Core is a light weight embeddable workflow engine targeting .NET Standard.  Think: long running processes with multiple tasks that need to track state.  It supports pluggable persistence and concurrency providers to allow for multi-node clusters.
+Workflow Core is a lightweight embeddable workflow engine for long-running processes with multiple tasks that need to track state. It supports pluggable persistence and concurrency providers for multi-node clusters.
+
+## Modernization
+
+This fork is being modernized to target **.NET 10 and .NET 11 only**, dropping the .NET Standard 2.0 target. The JSON migration will use `System.Text.Json` by default while keeping the serializer replaceable through dependency injection, so applications can provide their own implementation.
+
+These are the goals for this fork; the migration is in progress and is not complete yet. See [MODERNIZATION.md](MODERNIZATION.md) for the scope and compatibility notes.
 
 ### Announcements
 

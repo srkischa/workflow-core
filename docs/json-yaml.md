@@ -1,5 +1,11 @@
 # Loading workflow definitions from JSON or YAML
 
+## JSON serializer modernization
+
+This fork plans to replace Newtonsoft.Json with `System.Text.Json` as the built-in JSON serializer. The serializer is intended to remain replaceable through dependency injection. The registration API and the JSON paths it covers will be documented here when the implementation is available. See the [modernization notes](../MODERNIZATION.md) for current status.
+
+The examples below describe loading workflow definitions; they do not imply that the serializer migration is complete.
+
 Install the `WorkflowCore.DSL` package from nuget and call `AddWorkflowDSL` on your service collection.
 Then grab the `DefinitionLoader` from the IoC container and call the `.LoadDefinition` method
 

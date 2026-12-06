@@ -1,5 +1,11 @@
 # Persistence
 
+## JSON serialization migration
+
+This fork plans to use `System.Text.Json` as its built-in JSON serializer while allowing applications to register a replacement through dependency injection. The serializer registration API and provider coverage are not implemented yet; see the [modernization notes](../MODERNIZATION.md).
+
+The Entity Framework configuration example below uses the current Newtonsoft.Json implementation. Keep it as legacy guidance for projects on that implementation; its `SerializationBinder` setup is not the planned API for the serializer migration.
+
 Since workflows are typically long running processes, they will need to be persisted to storage between steps.
 There are several persistence providers available as separate Nuget packages.
 
@@ -14,7 +20,7 @@ There are several persistence providers available as separate Nuget packages.
 * [Redis](redis.md)
 * [Oracle](https://github.com/danielgerlag/workflow-core/tree/master/src/providers/WorkflowCore.Persistence.Oracle)
 
-## Restricting deserialized types (Entity Framework providers)
+## Legacy: restricting deserialized types (Newtonsoft.Json Entity Framework providers)
 
 The Entity Framework based providers (SQL Server, PostgreSQL, MySQL, Sqlite, Oracle) store workflow data as JSON with `TypeNameHandling.All`, so the type of each object is read from the stored data.
 As a defense-in-depth measure, you can supply a `SerializationBinder` that only allows the types your workflows use, so that a tampered row cannot instantiate arbitrary types.
