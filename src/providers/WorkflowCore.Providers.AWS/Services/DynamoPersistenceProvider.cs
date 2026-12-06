@@ -8,6 +8,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using WorkflowCore.Providers.AWS.Interface;
 using WorkflowCore.Interface;
+using WorkflowCore.Services;
 using WorkflowCore.Models;
 using System.Threading;
 
@@ -19,6 +20,7 @@ namespace WorkflowCore.Providers.AWS.Services
         private readonly IAmazonDynamoDB _client;
         private readonly string _tablePrefix;
         private readonly IDynamoDbProvisioner _provisioner;
+        private readonly IWorkflowSerializer _serializer;
 
         public const string WORKFLOW_TABLE = "workflows";
         public const string SUBCRIPTION_TABLE = "subscriptions";
@@ -27,7 +29,13 @@ namespace WorkflowCore.Providers.AWS.Services
         public bool SupportsScheduledCommands => false;
 
         public DynamoPersistenceProvider(AmazonDynamoDBClient dynamoDBClient, IDynamoDbProvisioner provisioner, string tablePrefix, ILoggerFactory logFactory)
+            : this(dynamoDBClient, provisioner, tablePrefix, logFactory, new SystemTextJsonWorkflowSerializer())
         {
+        }
+
+        public DynamoPersistenceProvider(AmazonDynamoDBClient dynamoDBClient, IDynamoDbProvisioner provisioner, string tablePrefix, ILoggerFactory logFactory, IWorkflowSerializer serializer)
+        {
+            _serializer = serializer ?? throw new ArgumentNullException(nameof(serializer));
             _logger = logFactory.CreateLogger<DynamoPersistenceProvider>();
             _client = dynamoDBClient;
             _tablePrefix = tablePrefix;
@@ -41,7 +49,7 @@ namespace WorkflowCore.Providers.AWS.Services
             var req = new PutItemRequest
             {
                 TableName = $"{_tablePrefix}-{WORKFLOW_TABLE}",
-                Item = workflow.ToDynamoMap(),
+                Item = workflow.ToDynamoMap(_serializer),
                 ConditionExpression = "attribute_not_exists(id)"
             };
 
@@ -55,7 +63,7 @@ namespace WorkflowCore.Providers.AWS.Services
             var request = new PutItemRequest
             {
                 TableName = $"{_tablePrefix}-{WORKFLOW_TABLE}",
-                Item = workflow.ToDynamoMap()
+                Item = workflow.ToDynamoMap(_serializer)
             };
 
             var response = await _client.PutItemAsync(request, cancellationToken);
@@ -73,7 +81,7 @@ namespace WorkflowCore.Providers.AWS.Services
                             Put = new Put() 
                             {
                                 TableName = $"{_tablePrefix}-{WORKFLOW_TABLE}",
-                                Item = workflow.ToDynamoMap()
+                                Item = workflow.ToDynamoMap(_serializer)
                             } 
                         } 
                     }
@@ -89,7 +97,7 @@ namespace WorkflowCore.Providers.AWS.Services
                     Put = new Put()
                     {
                         TableName = $"{_tablePrefix}-{SUBCRIPTION_TABLE}",
-                        Item = subscription.ToDynamoMap(),
+                        Item = subscription.ToDynamoMap(_serializer),
                         ConditionExpression = "attribute_not_exists(id)"
                     }
                 });
@@ -154,7 +162,7 @@ namespace WorkflowCore.Providers.AWS.Services
             };
             var response = await _client.GetItemAsync(req, cancellationToken);
 
-            return response.Item.ToWorkflowInstance();
+            return response.Item.ToWorkflowInstance(_serializer);
         }
 
         public async Task<IEnumerable<WorkflowInstance>> GetWorkflowInstances(IEnumerable<string> ids, CancellationToken cancellationToken = default)
@@ -197,7 +205,7 @@ namespace WorkflowCore.Providers.AWS.Services
                 request.RequestItems = response.UnprocessedKeys;
             } while (response.UnprocessedKeys.Count > 0);
 
-            return result.Select(i => i.ToWorkflowInstance());
+            return result.Select(i => i.ToWorkflowInstance(_serializer));
         }
 
         public async Task<string> CreateEventSubscription(EventSubscription subscription, CancellationToken cancellationToken = default)
@@ -207,7 +215,7 @@ namespace WorkflowCore.Providers.AWS.Services
             var req = new PutItemRequest
             {
                 TableName = $"{_tablePrefix}-{SUBCRIPTION_TABLE}",
-                Item = subscription.ToDynamoMap(),
+                Item = subscription.ToDynamoMap(_serializer),
                 ConditionExpression = "attribute_not_exists(id)"
             };
 
@@ -246,7 +254,7 @@ namespace WorkflowCore.Providers.AWS.Services
 
             foreach (var item in response.Items)
             {
-                result.Add(item.ToEventSubscription());
+                result.Add(item.ToEventSubscription(_serializer));
             }
 
             return result;
@@ -272,7 +280,7 @@ namespace WorkflowCore.Providers.AWS.Services
             var req = new PutItemRequest
             {
                 TableName = $"{_tablePrefix}-{EVENT_TABLE}",
-                Item = newEvent.ToDynamoMap(),
+                Item = newEvent.ToDynamoMap(_serializer),
                 ConditionExpression = "attribute_not_exists(id)"
             };
 
@@ -293,7 +301,7 @@ namespace WorkflowCore.Providers.AWS.Services
             };
             var response = await _client.GetItemAsync(req, cancellationToken);
 
-            return response.Item.ToEvent();
+            return response.Item.ToEvent(_serializer);
         }
 
         public async Task<IEnumerable<string>> GetRunnableEvents(DateTime asAt, CancellationToken cancellationToken = default)
@@ -421,7 +429,7 @@ namespace WorkflowCore.Providers.AWS.Services
             };
             var response = await _client.GetItemAsync(req, cancellationToken);
 
-            return response.Item.ToEventSubscription();
+            return response.Item.ToEventSubscription(_serializer);
         }
 
         public async Task<EventSubscription> GetFirstOpenSubscription(string eventName, string eventKey, DateTime asOf, CancellationToken cancellationToken = default)
@@ -455,7 +463,7 @@ namespace WorkflowCore.Providers.AWS.Services
             var response = await _client.QueryAsync(request, cancellationToken);
 
             foreach (var item in response.Items)
-                result.Add(item.ToEventSubscription());
+                result.Add(item.ToEventSubscription(_serializer));
 
             return result.FirstOrDefault();
         }

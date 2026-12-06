@@ -8,7 +8,7 @@ using WorkflowCore.Persistence.EntityFramework.Models;
 using WorkflowCore.Models;
 using WorkflowCore.Persistence.EntityFramework.Interfaces;
 using System.Threading;
-using Newtonsoft.Json;
+using WorkflowCore.Services;
 
 namespace WorkflowCore.Persistence.EntityFramework.Services
 {
@@ -18,25 +18,21 @@ namespace WorkflowCore.Persistence.EntityFramework.Services
         private readonly bool _canMigrateDB;
         private readonly IWorkflowDbContextFactory _contextFactory;
 
-        internal JsonSerializerSettings SerializerSettings { get; }
+        internal IWorkflowSerializer Serializer { get; }
 
         public bool SupportsScheduledCommands => true;
 
         public EntityFrameworkPersistenceProvider(IWorkflowDbContextFactory contextFactory, bool canCreateDB, bool canMigrateDB)
-            : this(contextFactory, canCreateDB, canMigrateDB, null)
+            : this(contextFactory, canCreateDB, canMigrateDB, new SystemTextJsonWorkflowSerializer())
         {
         }
 
-        /// <param name="configureSerializer">
-        /// Customizes the JSON serializer settings used for workflow data, e.g. to set a <see cref="JsonSerializerSettings.SerializationBinder"/> that restricts which types can be deserialized.
-        /// Changing <see cref="JsonSerializerSettings.TypeNameHandling"/> may make existing persisted data unreadable.
-        /// </param>
-        public EntityFrameworkPersistenceProvider(IWorkflowDbContextFactory contextFactory, bool canCreateDB, bool canMigrateDB, Action<JsonSerializerSettings> configureSerializer)
+        public EntityFrameworkPersistenceProvider(IWorkflowDbContextFactory contextFactory, bool canCreateDB, bool canMigrateDB, IWorkflowSerializer serializer)
         {
             _contextFactory = contextFactory;
             _canCreateDB = canCreateDB;
             _canMigrateDB = canMigrateDB;
-            SerializerSettings = ExtensionMethods.CreateSerializerSettings(configureSerializer);
+            Serializer = serializer ?? throw new ArgumentNullException(nameof(serializer));
         }
 
         public async Task<string> CreateEventSubscription(EventSubscription subscription, CancellationToken cancellationToken = default)
@@ -44,7 +40,7 @@ namespace WorkflowCore.Persistence.EntityFramework.Services
             using (var db = ConstructDbContext())
             {
                 subscription.Id = Guid.NewGuid().ToString();
-                var persistable = subscription.ToPersistable(SerializerSettings);
+                var persistable = subscription.ToPersistable(Serializer);
                 var result = db.Set<PersistedSubscription>().Add(persistable);
                 await db.SaveChangesAsync(cancellationToken);
                 return subscription.Id;
@@ -56,7 +52,7 @@ namespace WorkflowCore.Persistence.EntityFramework.Services
             using (var db = ConstructDbContext())
             {
                 workflow.Id = Guid.NewGuid().ToString();
-                var persistable = workflow.ToPersistable(SerializerSettings);
+                var persistable = workflow.ToPersistable(Serializer);
                 var result = db.Set<PersistedWorkflow>().Add(persistable);
                 await db.SaveChangesAsync(cancellationToken);
                 return workflow.Id;
@@ -103,7 +99,7 @@ namespace WorkflowCore.Persistence.EntityFramework.Services
                 List<WorkflowInstance> result = new List<WorkflowInstance>();
 
                 foreach (var item in rawResult)
-                    result.Add(item.ToWorkflowInstance(SerializerSettings));
+                    result.Add(item.ToWorkflowInstance(Serializer));
 
                 return result;
             }
@@ -123,7 +119,7 @@ namespace WorkflowCore.Persistence.EntityFramework.Services
                 if (raw == null)
                     return null;
 
-                return raw.ToWorkflowInstance(SerializerSettings);
+                return raw.ToWorkflowInstance(Serializer);
             }
         }
 
@@ -143,7 +139,7 @@ namespace WorkflowCore.Persistence.EntityFramework.Services
                     .Include(wf => wf.ExecutionPointers)
                     .Where(x => uids.Contains(x.InstanceId));
 
-                return (await raw.ToListAsync(cancellationToken)).Select(i => i.ToWorkflowInstance(SerializerSettings));
+                return (await raw.ToListAsync(cancellationToken)).Select(i => i.ToWorkflowInstance(Serializer));
             }
         }
 
@@ -160,7 +156,7 @@ namespace WorkflowCore.Persistence.EntityFramework.Services
                     .AsTracking()
                     .FirstAsync(cancellationToken);
 
-                var persistable = workflow.ToPersistable(SerializerSettings, existingEntity);
+                var persistable = workflow.ToPersistable(Serializer, existingEntity);
                 await db.SaveChangesAsync(cancellationToken);
             }
         }
@@ -178,12 +174,12 @@ namespace WorkflowCore.Persistence.EntityFramework.Services
                     .AsTracking()
                     .FirstAsync(cancellationToken);
 
-                var workflowPersistable = workflow.ToPersistable(SerializerSettings, existingEntity);
+                var workflowPersistable = workflow.ToPersistable(Serializer, existingEntity);
 
                 foreach (var subscription in subscriptions)
                 {
                     subscription.Id = Guid.NewGuid().ToString();
-                    var subscriptionPersistable = subscription.ToPersistable(SerializerSettings);
+                    var subscriptionPersistable = subscription.ToPersistable(Serializer);
                     db.Set<PersistedSubscription>().Add(subscriptionPersistable);
                 }
 
@@ -229,7 +225,7 @@ namespace WorkflowCore.Persistence.EntityFramework.Services
                     .Where(x => x.EventName == eventName && x.EventKey == eventKey && x.SubscribeAsOf <= asOf)
                     .ToListAsync(cancellationToken);
 
-                return raw.Select(item => item.ToEventSubscription(SerializerSettings)).ToList();
+                return raw.Select(item => item.ToEventSubscription(Serializer)).ToList();
             }
         }
 
@@ -238,7 +234,7 @@ namespace WorkflowCore.Persistence.EntityFramework.Services
             using (var db = ConstructDbContext())
             {
                 newEvent.Id = Guid.NewGuid().ToString();
-                var persistable = newEvent.ToPersistable(SerializerSettings);
+                var persistable = newEvent.ToPersistable(Serializer);
                 var result = db.Set<PersistedEvent>().Add(persistable);
                 await db.SaveChangesAsync(cancellationToken);
                 return newEvent.Id;
@@ -256,7 +252,7 @@ namespace WorkflowCore.Persistence.EntityFramework.Services
                 if (raw == null)
                     return null;
 
-                return raw.ToEvent(SerializerSettings);
+                return raw.ToEvent(Serializer);
             }
         }
 
@@ -360,7 +356,7 @@ namespace WorkflowCore.Persistence.EntityFramework.Services
                 var uid = new Guid(eventSubscriptionId);
                 var raw = await db.Set<PersistedSubscription>().FirstOrDefaultAsync(x => x.SubscriptionId == uid, cancellationToken);
 
-                return raw?.ToEventSubscription(SerializerSettings);
+                return raw?.ToEventSubscription(Serializer);
             }
         }
 
@@ -370,7 +366,7 @@ namespace WorkflowCore.Persistence.EntityFramework.Services
             {
                 var raw = await db.Set<PersistedSubscription>().FirstOrDefaultAsync(x => x.EventName == eventName && x.EventKey == eventKey && x.SubscribeAsOf <= asOf && x.ExternalToken == null, cancellationToken);
 
-                return raw?.ToEventSubscription(SerializerSettings);
+                return raw?.ToEventSubscription(Serializer);
             }
         }
 

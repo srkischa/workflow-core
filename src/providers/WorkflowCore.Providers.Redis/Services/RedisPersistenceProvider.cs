@@ -5,7 +5,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Newtonsoft.Json;
+using WorkflowCore.Services;
 using StackExchange.Redis;
 using WorkflowCore.Interface;
 using WorkflowCore.Models;
@@ -25,13 +25,19 @@ namespace WorkflowCore.Providers.Redis.Services
         private readonly IConnectionMultiplexer _multiplexer;
         private readonly IDatabase _redis;
 
-        private readonly JsonSerializerSettings _serializerSettings = new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.All };
+        private readonly IWorkflowSerializer _serializer;
         private readonly bool _removeComplete;
 
         public bool SupportsScheduledCommands => false;
 
         public RedisPersistenceProvider(string connectionString, string prefix, bool removeComplete, ILoggerFactory logFactory)
+            : this(connectionString, prefix, removeComplete, logFactory, new SystemTextJsonWorkflowSerializer())
         {
+        }
+
+        public RedisPersistenceProvider(string connectionString, string prefix, bool removeComplete, ILoggerFactory logFactory, IWorkflowSerializer serializer)
+        {
+            _serializer = serializer ?? throw new ArgumentNullException(nameof(serializer));
             _connectionString = connectionString;
             _prefix = prefix;
             _logger = logFactory.CreateLogger(GetType());
@@ -59,7 +65,7 @@ namespace WorkflowCore.Providers.Redis.Services
 
         public async Task PersistWorkflow(WorkflowInstance workflow, CancellationToken _ = default)
         {
-            var str = JsonConvert.SerializeObject(workflow, _serializerSettings);
+            var str = _serializer.Serialize(workflow);
             await _redis.HashSetAsync($"{_prefix}.{WORKFLOW_SET}", workflow.Id, str);
 
             if ((workflow.Status == WorkflowStatus.Runnable) && (workflow.NextExecution.HasValue))
@@ -96,7 +102,7 @@ namespace WorkflowCore.Providers.Redis.Services
             {
                 return null;
             }
-            return JsonConvert.DeserializeObject<WorkflowInstance>(raw, _serializerSettings);
+            return _serializer.Deserialize<WorkflowInstance>((string)raw);
         }
 
         public async Task<IEnumerable<WorkflowInstance>> GetWorkflowInstances(IEnumerable<string> ids, CancellationToken _ = default)
@@ -107,13 +113,13 @@ namespace WorkflowCore.Providers.Redis.Services
             }
 
             var raw = await _redis.HashGetAsync($"{_prefix}.{WORKFLOW_SET}", Array.ConvertAll(ids.ToArray(), x => (RedisValue)x));
-            return raw.Select(r => JsonConvert.DeserializeObject<WorkflowInstance>(r, _serializerSettings));
+            return raw.Select(r => _serializer.Deserialize<WorkflowInstance>((string)r));
         }
 
         public async Task<string> CreateEventSubscription(EventSubscription subscription, CancellationToken _ = default)
         {
             subscription.Id = Guid.NewGuid().ToString();
-            var str = JsonConvert.SerializeObject(subscription, _serializerSettings);
+            var str = _serializer.Serialize(subscription);
             await _redis.HashSetAsync($"{_prefix}.{SUBSCRIPTION_SET}", subscription.Id, str);
             await _redis.SortedSetAddAsync($"{_prefix}.{SUBSCRIPTION_SET}.{EVENTSLUG_INDEX}.{subscription.EventName}-{subscription.EventKey}", subscription.Id, subscription.SubscribeAsOf.Ticks);
 
@@ -129,7 +135,7 @@ namespace WorkflowCore.Providers.Redis.Services
             {
                 var raw = await _redis.HashGetAsync($"{_prefix}.{SUBSCRIPTION_SET}", id);
                 if (raw.HasValue)
-                    result.Add(JsonConvert.DeserializeObject<EventSubscription>(raw, _serializerSettings));
+                    result.Add(_serializer.Deserialize<EventSubscription>((string)raw));
             }
 
             return result;
@@ -138,7 +144,7 @@ namespace WorkflowCore.Providers.Redis.Services
         public async Task TerminateSubscription(string eventSubscriptionId, CancellationToken _ = default)
         {
             var existingRaw = await _redis.HashGetAsync($"{_prefix}.{SUBSCRIPTION_SET}", eventSubscriptionId);
-            var existing = JsonConvert.DeserializeObject<EventSubscription>(existingRaw, _serializerSettings);
+            var existing = _serializer.Deserialize<EventSubscription>((string)existingRaw);
             await _redis.HashDeleteAsync($"{_prefix}.{SUBSCRIPTION_SET}", eventSubscriptionId);
             await _redis.SortedSetRemoveAsync($"{_prefix}.{SUBSCRIPTION_SET}.{EVENTSLUG_INDEX}.{existing.EventName}-{existing.EventKey}", eventSubscriptionId);
         }
@@ -146,7 +152,7 @@ namespace WorkflowCore.Providers.Redis.Services
         public async Task<EventSubscription> GetSubscription(string eventSubscriptionId, CancellationToken _ = default)
         {
             var raw = await _redis.HashGetAsync($"{_prefix}.{SUBSCRIPTION_SET}", eventSubscriptionId);
-            return JsonConvert.DeserializeObject<EventSubscription>(raw, _serializerSettings);
+            return _serializer.Deserialize<EventSubscription>((string)raw);
         }
 
         public async Task<EventSubscription> GetFirstOpenSubscription(string eventName, string eventKey, DateTime asOf, CancellationToken cancellationToken = default)
@@ -156,33 +162,33 @@ namespace WorkflowCore.Providers.Redis.Services
 
         public async Task<bool> SetSubscriptionToken(string eventSubscriptionId, string token, string workerId, DateTime expiry, CancellationToken _ = default)
         {
-            var item = JsonConvert.DeserializeObject<EventSubscription>(await _redis.HashGetAsync($"{_prefix}.{SUBSCRIPTION_SET}", eventSubscriptionId), _serializerSettings);
+            var item = _serializer.Deserialize<EventSubscription>((string)await _redis.HashGetAsync($"{_prefix}.{SUBSCRIPTION_SET}", eventSubscriptionId));
             if (item.ExternalToken != null)
                 return false;
             item.ExternalToken = token;
             item.ExternalWorkerId = workerId;
             item.ExternalTokenExpiry = expiry;
-            var str = JsonConvert.SerializeObject(item, _serializerSettings);
+            var str = _serializer.Serialize(item);
             await _redis.HashSetAsync($"{_prefix}.{SUBSCRIPTION_SET}", eventSubscriptionId, str);
             return true;
         }
 
         public async Task ClearSubscriptionToken(string eventSubscriptionId, string token, CancellationToken _ = default)
         {
-            var item = JsonConvert.DeserializeObject<EventSubscription>(await _redis.HashGetAsync($"{_prefix}.{SUBSCRIPTION_SET}", eventSubscriptionId), _serializerSettings);
+            var item = _serializer.Deserialize<EventSubscription>((string)await _redis.HashGetAsync($"{_prefix}.{SUBSCRIPTION_SET}", eventSubscriptionId));
             if (item.ExternalToken != token)
                 return;
             item.ExternalToken = null;
             item.ExternalWorkerId = null;
             item.ExternalTokenExpiry = null;
-            var str = JsonConvert.SerializeObject(item, _serializerSettings);
+            var str = _serializer.Serialize(item);
             await _redis.HashSetAsync($"{_prefix}.{SUBSCRIPTION_SET}", eventSubscriptionId, str);
         }
 
         public async Task<string> CreateEvent(Event newEvent, CancellationToken _ = default)
         {
             newEvent.Id = Guid.NewGuid().ToString();
-            var str = JsonConvert.SerializeObject(newEvent, _serializerSettings);
+            var str = _serializer.Serialize(newEvent);
             await _redis.HashSetAsync($"{_prefix}.{EVENT_SET}", newEvent.Id, str);
             await _redis.SortedSetAddAsync($"{_prefix}.{EVENT_SET}.{EVENTSLUG_INDEX}.{newEvent.EventName}-{newEvent.EventKey}", newEvent.Id, newEvent.EventTime.Ticks);
 
@@ -197,7 +203,7 @@ namespace WorkflowCore.Providers.Redis.Services
         public async Task<Event> GetEvent(string id, CancellationToken _ = default)
         {
             var raw = await _redis.HashGetAsync($"{_prefix}.{EVENT_SET}", id);
-            return JsonConvert.DeserializeObject<Event>(raw, _serializerSettings);
+            return _serializer.Deserialize<Event>((string)raw);
         }
 
         public async Task<IEnumerable<string>> GetRunnableEvents(DateTime asAt, CancellationToken _ = default)
@@ -226,7 +232,7 @@ namespace WorkflowCore.Providers.Redis.Services
         {
             var evt = await GetEvent(id, cancellationToken);
             evt.IsProcessed = true;
-            var str = JsonConvert.SerializeObject(evt, _serializerSettings);
+            var str = _serializer.Serialize(evt);
             await _redis.HashSetAsync($"{_prefix}.{EVENT_SET}", evt.Id, str);
             await _redis.SortedSetRemoveAsync($"{_prefix}.{EVENT_SET}.{RUNNABLE_INDEX}", id);
         }
@@ -235,7 +241,7 @@ namespace WorkflowCore.Providers.Redis.Services
         {
             var evt = await GetEvent(id, cancellationToken);
             evt.IsProcessed = false;
-            var str = JsonConvert.SerializeObject(evt, _serializerSettings);
+            var str = _serializer.Serialize(evt);
             await _redis.HashSetAsync($"{_prefix}.{EVENT_SET}", evt.Id, str);
             await _redis.SortedSetAddAsync($"{_prefix}.{EVENT_SET}.{RUNNABLE_INDEX}", evt.Id, evt.EventTime.Ticks);
         }

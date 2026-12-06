@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+﻿using WorkflowCore.Interface;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,23 +9,12 @@ namespace WorkflowCore.Persistence.EntityFramework
 {
     internal static class ExtensionMethods
     {
-        internal static JsonSerializerSettings CreateSerializerSettings(Action<JsonSerializerSettings> configure = null)
-        {
-            var settings = new JsonSerializerSettings
-            {
-                TypeNameHandling = TypeNameHandling.All,
-                ObjectCreationHandling = ObjectCreationHandling.Replace
-            };
-            configure?.Invoke(settings);
-            return settings;
-        }
-
-        internal static PersistedWorkflow ToPersistable(this WorkflowInstance instance, JsonSerializerSettings serializerSettings, PersistedWorkflow persistable = null)
+        internal static PersistedWorkflow ToPersistable(this WorkflowInstance instance, IWorkflowSerializer serializer, PersistedWorkflow persistable = null)
         {
             if (persistable == null)
                 persistable = new PersistedWorkflow();
 
-            persistable.Data = JsonConvert.SerializeObject(instance.Data, serializerSettings);
+            persistable.Data = serializer.Serialize(instance.Data);
             persistable.Description = instance.Description;
             persistable.Reference = instance.Reference;
             persistable.InstanceId = new Guid(instance.Id);
@@ -50,13 +39,13 @@ namespace WorkflowCore.Persistence.EntityFramework
                 persistedEP.StepId = ep.StepId;
                 persistedEP.Active = ep.Active;
                 persistedEP.SleepUntil = ep.SleepUntil;
-                persistedEP.PersistenceData = JsonConvert.SerializeObject(ep.PersistenceData, serializerSettings);
+                persistedEP.PersistenceData = serializer.Serialize(ep.PersistenceData);
                 persistedEP.StartTime = ep.StartTime;
                 persistedEP.EndTime = ep.EndTime;
                 persistedEP.StepName = ep.StepName;
                 persistedEP.RetryCount = ep.RetryCount;
                 persistedEP.PredecessorId = ep.PredecessorId;
-                persistedEP.ContextItem = JsonConvert.SerializeObject(ep.ContextItem, serializerSettings);
+                persistedEP.ContextItem = serializer.Serialize(ep.ContextItem);
                 persistedEP.Children = string.Empty;
 
                 foreach (var child in ep.Children)
@@ -65,8 +54,8 @@ namespace WorkflowCore.Persistence.EntityFramework
                 persistedEP.EventName = ep.EventName;
                 persistedEP.EventKey = ep.EventKey;
                 persistedEP.EventPublished = ep.EventPublished;
-                persistedEP.EventData = JsonConvert.SerializeObject(ep.EventData, serializerSettings);
-                persistedEP.Outcome = JsonConvert.SerializeObject(ep.Outcome, serializerSettings);
+                persistedEP.EventData = serializer.Serialize(ep.EventData);
+                persistedEP.Outcome = serializer.Serialize(ep.Outcome);
                 persistedEP.Status = ep.Status;
 
                 persistedEP.Scope = string.Empty;
@@ -83,7 +72,7 @@ namespace WorkflowCore.Persistence.EntityFramework
                     }
 
                     persistedAttr.AttributeKey = attr.Key;
-                    persistedAttr.AttributeValue = JsonConvert.SerializeObject(attr.Value, serializerSettings);
+                    persistedAttr.AttributeValue = serializer.Serialize(attr.Value);
                 }
             }
 
@@ -101,7 +90,7 @@ namespace WorkflowCore.Persistence.EntityFramework
             return result;
         }
 
-        internal static PersistedSubscription ToPersistable(this EventSubscription instance, JsonSerializerSettings serializerSettings)
+        internal static PersistedSubscription ToPersistable(this EventSubscription instance, IWorkflowSerializer serializer)
         {
             PersistedSubscription result = new PersistedSubscription();
             result.SubscriptionId = new Guid(instance.Id);
@@ -111,7 +100,7 @@ namespace WorkflowCore.Persistence.EntityFramework
             result.ExecutionPointerId = instance.ExecutionPointerId;
             result.WorkflowId = instance.WorkflowId;
             result.SubscribeAsOf = DateTime.SpecifyKind(instance.SubscribeAsOf, DateTimeKind.Utc);
-            result.SubscriptionData = JsonConvert.SerializeObject(instance.SubscriptionData, serializerSettings);
+            result.SubscriptionData = serializer.Serialize(instance.SubscriptionData);
             result.ExternalToken = instance.ExternalToken;
             result.ExternalTokenExpiry = instance.ExternalTokenExpiry;
             result.ExternalWorkerId = instance.ExternalWorkerId;
@@ -119,7 +108,7 @@ namespace WorkflowCore.Persistence.EntityFramework
             return result;
         }
 
-        internal static PersistedEvent ToPersistable(this Event instance, JsonSerializerSettings serializerSettings)
+        internal static PersistedEvent ToPersistable(this Event instance, IWorkflowSerializer serializer)
         {
             PersistedEvent result = new PersistedEvent();
             result.EventId = new Guid(instance.Id);
@@ -127,7 +116,7 @@ namespace WorkflowCore.Persistence.EntityFramework
             result.EventName = instance.EventName;
             result.EventTime = DateTime.SpecifyKind(instance.EventTime, DateTimeKind.Utc);
             result.IsProcessed = instance.IsProcessed;
-            result.EventData = JsonConvert.SerializeObject(instance.EventData, serializerSettings);
+            result.EventData = serializer.Serialize(instance.EventData);
 
             return result;
         }
@@ -151,10 +140,10 @@ namespace WorkflowCore.Persistence.EntityFramework
             return DateTime.SpecifyKind(dateTime, DateTimeKind.Utc);
         }
 
-        internal static WorkflowInstance ToWorkflowInstance(this PersistedWorkflow instance, JsonSerializerSettings serializerSettings)
+        internal static WorkflowInstance ToWorkflowInstance(this PersistedWorkflow instance, IWorkflowSerializer serializer)
         {
             WorkflowInstance result = new WorkflowInstance();
-            result.Data = JsonConvert.DeserializeObject(instance.Data, serializerSettings);
+            result.Data = serializer.Deserialize(instance.Data, typeof(object));
             result.Description = instance.Description;
             result.Reference = instance.Reference;
             result.Id = instance.InstanceId.ToString();
@@ -179,7 +168,7 @@ namespace WorkflowCore.Persistence.EntityFramework
                 if (ep.SleepUntil.HasValue)
                     pointer.SleepUntil = EnsureUtc(ep.SleepUntil.Value);
 
-                pointer.PersistenceData = JsonConvert.DeserializeObject(ep.PersistenceData ?? string.Empty, serializerSettings);
+                pointer.PersistenceData = serializer.Deserialize(ep.PersistenceData ?? string.Empty, typeof(object));
 
                 if (ep.StartTime.HasValue)
                     pointer.StartTime = EnsureUtc(ep.StartTime.Value);
@@ -191,7 +180,7 @@ namespace WorkflowCore.Persistence.EntityFramework
 
                 pointer.RetryCount = ep.RetryCount;
                 pointer.PredecessorId = ep.PredecessorId;
-                pointer.ContextItem = JsonConvert.DeserializeObject(ep.ContextItem ?? string.Empty, serializerSettings);
+                pointer.ContextItem = serializer.Deserialize(ep.ContextItem ?? string.Empty, typeof(object));
 
                 if (!string.IsNullOrEmpty(ep.Children))
                     pointer.Children = ep.Children.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries).ToList();
@@ -199,8 +188,8 @@ namespace WorkflowCore.Persistence.EntityFramework
                 pointer.EventName = ep.EventName;
                 pointer.EventKey = ep.EventKey;
                 pointer.EventPublished = ep.EventPublished;
-                pointer.EventData = JsonConvert.DeserializeObject(ep.EventData ?? string.Empty, serializerSettings);
-                pointer.Outcome = JsonConvert.DeserializeObject(ep.Outcome ?? string.Empty, serializerSettings);
+                pointer.EventData = serializer.Deserialize(ep.EventData ?? string.Empty, typeof(object));
+                pointer.Outcome = serializer.Deserialize(ep.Outcome ?? string.Empty, typeof(object));
                 pointer.Status = ep.Status;
 
                 if (!string.IsNullOrEmpty(ep.Scope))
@@ -208,7 +197,7 @@ namespace WorkflowCore.Persistence.EntityFramework
 
                 foreach (var attr in ep.ExtensionAttributes)
                 {
-                    pointer.ExtensionAttributes[attr.AttributeKey] = JsonConvert.DeserializeObject(attr.AttributeValue, serializerSettings);
+                    pointer.ExtensionAttributes[attr.AttributeKey] = serializer.Deserialize(attr.AttributeValue, typeof(object));
                 }
 
                 result.ExecutionPointers.Add(pointer);
@@ -217,7 +206,7 @@ namespace WorkflowCore.Persistence.EntityFramework
             return result;
         }
 
-        internal static EventSubscription ToEventSubscription(this PersistedSubscription instance, JsonSerializerSettings serializerSettings)
+        internal static EventSubscription ToEventSubscription(this PersistedSubscription instance, IWorkflowSerializer serializer)
         {
             EventSubscription result = new EventSubscription();
             result.Id = instance.SubscriptionId.ToString();
@@ -227,7 +216,7 @@ namespace WorkflowCore.Persistence.EntityFramework
             result.ExecutionPointerId = instance.ExecutionPointerId;
             result.WorkflowId = instance.WorkflowId;
             result.SubscribeAsOf = EnsureUtc(instance.SubscribeAsOf);
-            result.SubscriptionData = JsonConvert.DeserializeObject(instance.SubscriptionData, serializerSettings);
+            result.SubscriptionData = serializer.Deserialize(instance.SubscriptionData, typeof(object));
             result.ExternalToken = instance.ExternalToken;
             if (instance.ExternalTokenExpiry.HasValue)
                 result.ExternalTokenExpiry = EnsureUtc(instance.ExternalTokenExpiry.Value);
@@ -236,7 +225,7 @@ namespace WorkflowCore.Persistence.EntityFramework
             return result;
         }
 
-        internal static Event ToEvent(this PersistedEvent instance, JsonSerializerSettings serializerSettings)
+        internal static Event ToEvent(this PersistedEvent instance, IWorkflowSerializer serializer)
         {
             Event result = new Event();
             result.Id = instance.EventId.ToString();
@@ -244,7 +233,7 @@ namespace WorkflowCore.Persistence.EntityFramework
             result.EventName = instance.EventName;
             result.EventTime = EnsureUtc(instance.EventTime);
             result.IsProcessed = instance.IsProcessed;
-            result.EventData = JsonConvert.DeserializeObject(instance.EventData, serializerSettings);
+            result.EventData = serializer.Deserialize(instance.EventData, typeof(object));
 
             return result;
         }

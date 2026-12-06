@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+﻿using WorkflowCore.Interface;
 using System;
 using WorkflowCore.Models;
 
@@ -18,9 +18,7 @@ namespace WorkflowCore.Providers.Azure.Models
 
         public bool IsProcessed { get; set; }
 
-        private static JsonSerializerSettings SerializerSettings = new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.All };
-
-        public static PersistedEvent FromInstance(Event instance)
+        public static PersistedEvent FromInstance(Event instance, IWorkflowSerializer serializer)
         {
             return new PersistedEvent
             {
@@ -29,11 +27,11 @@ namespace WorkflowCore.Providers.Azure.Models
                 EventName = instance.EventName,
                 EventTime = instance.EventTime,
                 IsProcessed = instance.IsProcessed,
-                EventData = JsonConvert.SerializeObject(instance.EventData, SerializerSettings),
+                EventData = serializer.Serialize(instance.EventData),
             };
         }
 
-        public static Event ToInstance(PersistedEvent instance)
+        public static Event ToInstance(PersistedEvent instance, IWorkflowSerializer serializer)
         {
             return new Event
             {
@@ -42,7 +40,7 @@ namespace WorkflowCore.Providers.Azure.Models
                 EventName = instance.EventName,
                 EventTime = instance.EventTime,
                 IsProcessed = instance.IsProcessed,
-                EventData = JsonConvert.DeserializeObject(instance.EventData, SerializerSettings),
+                EventData = serializer.Deserialize(instance.EventData, typeof(object)),
             };
         }
     }

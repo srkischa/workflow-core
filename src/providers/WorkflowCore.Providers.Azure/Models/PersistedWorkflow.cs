@@ -1,4 +1,4 @@
-﻿using Newtonsoft.Json;
+﻿using WorkflowCore.Interface;
 using System;
 using WorkflowCore.Models;
 
@@ -28,9 +28,7 @@ namespace WorkflowCore.Providers.Azure.Models
 
         public DateTime? CompleteTime { get; set; }
 
-        private static JsonSerializerSettings SerializerSettings = new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.All };
-
-        public static PersistedWorkflow FromInstance(WorkflowInstance instance)
+        public static PersistedWorkflow FromInstance(WorkflowInstance instance, IWorkflowSerializer serializer)
         {
             var result = new PersistedWorkflow
             {
@@ -43,14 +41,14 @@ namespace WorkflowCore.Providers.Azure.Models
                 Status = instance.Status,
                 Version = instance.Version,
                 WorkflowDefinitionId = instance.WorkflowDefinitionId,
-                Data = JsonConvert.SerializeObject(instance.Data, SerializerSettings),
-                ExecutionPointers = JsonConvert.SerializeObject(instance.ExecutionPointers, SerializerSettings),
+                Data = serializer.Serialize(instance.Data),
+                ExecutionPointers = serializer.Serialize(instance.ExecutionPointers),
             };
 
             return result;
         }
 
-        public static WorkflowInstance ToInstance(PersistedWorkflow instance)
+        public static WorkflowInstance ToInstance(PersistedWorkflow instance, IWorkflowSerializer serializer)
         {
             var result = new WorkflowInstance
             {
@@ -63,8 +61,8 @@ namespace WorkflowCore.Providers.Azure.Models
                 Status = instance.Status,
                 Version = instance.Version,
                 WorkflowDefinitionId = instance.WorkflowDefinitionId,
-                Data = JsonConvert.DeserializeObject(instance.Data, SerializerSettings),
-                ExecutionPointers = JsonConvert.DeserializeObject<ExecutionPointerCollection>(instance.ExecutionPointers, SerializerSettings),
+                Data = serializer.Deserialize(instance.Data, typeof(object)),
+                ExecutionPointers = serializer.Deserialize<ExecutionPointerCollection>(instance.ExecutionPointers),
             };
 
             return result;

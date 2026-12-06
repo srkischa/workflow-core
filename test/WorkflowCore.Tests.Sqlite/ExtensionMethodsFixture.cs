@@ -3,6 +3,7 @@ using FluentAssertions;
 using WorkflowCore.Models;
 using WorkflowCore.Persistence.EntityFramework;
 using WorkflowCore.Persistence.EntityFramework.Models;
+using WorkflowCore.Services;
 using Xunit;
 
 namespace WorkflowCore.Tests.Sqlite
@@ -17,7 +18,7 @@ namespace WorkflowCore.Tests.Sqlite
 
             var persisted = BuildPersistedWorkflow(createTime: localTime);
 
-            var instance = persisted.ToWorkflowInstance(ExtensionMethods.CreateSerializerSettings());
+            var instance = persisted.ToWorkflowInstance(new SystemTextJsonWorkflowSerializer());
 
             instance.CreateTime.Should().Be(expectedUtc);
             instance.CreateTime.Kind.Should().Be(DateTimeKind.Utc);
@@ -30,7 +31,7 @@ namespace WorkflowCore.Tests.Sqlite
 
             var persisted = BuildPersistedWorkflow(createTime: utcTime);
 
-            var instance = persisted.ToWorkflowInstance(ExtensionMethods.CreateSerializerSettings());
+            var instance = persisted.ToWorkflowInstance(new SystemTextJsonWorkflowSerializer());
 
             instance.CreateTime.Should().Be(utcTime);
             instance.CreateTime.Kind.Should().Be(DateTimeKind.Utc);
@@ -43,7 +44,7 @@ namespace WorkflowCore.Tests.Sqlite
 
             var persisted = BuildPersistedWorkflow(createTime: unspecifiedTime);
 
-            var instance = persisted.ToWorkflowInstance(ExtensionMethods.CreateSerializerSettings());
+            var instance = persisted.ToWorkflowInstance(new SystemTextJsonWorkflowSerializer());
 
             instance.CreateTime.Should().Be(DateTime.SpecifyKind(unspecifiedTime, DateTimeKind.Utc));
             instance.CreateTime.Kind.Should().Be(DateTimeKind.Utc);
@@ -70,7 +71,7 @@ namespace WorkflowCore.Tests.Sqlite
                 Outcome = "null"
             });
 
-            var instance = persisted.ToWorkflowInstance(ExtensionMethods.CreateSerializerSettings());
+            var instance = persisted.ToWorkflowInstance(new SystemTextJsonWorkflowSerializer());
 
             var pointer = instance.ExecutionPointers.FindById("ep1");
             pointer.SleepUntil.Should().Be(expectedUtc);

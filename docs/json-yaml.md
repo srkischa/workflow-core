@@ -1,10 +1,25 @@
 # Loading workflow definitions from JSON or YAML
 
-## JSON serializer modernization
+## JSON serializer
 
-This fork plans to replace Newtonsoft.Json with `System.Text.Json` as the built-in JSON serializer. The serializer is intended to remain replaceable through dependency injection. The registration API and the JSON paths it covers will be documented here when the implementation is available. See the [modernization notes](../MODERNIZATION.md) for current status.
+Workflow Core uses `System.Text.Json` through `IWorkflowSerializer` by default. `AddWorkflow` registers `SystemTextJsonWorkflowSerializer` unless an `IWorkflowSerializer` is already registered. Register a replacement before calling `AddWorkflow`:
 
-The examples below describe loading workflow definitions; they do not imply that the serializer migration is complete.
+```csharp
+services.AddSingleton<IWorkflowSerializer, MyWorkflowSerializer>();
+services.AddWorkflow(options => options.UseSqlite("Data Source=workflow.db;", true));
+services.AddWorkflowDSL();
+```
+
+The configured serializer is used when loading JSON definitions through the injected `IDefinitionLoader`, when mapping JSON request data in the Web API extension, and by the built-in persistence and lifecycle event providers. YAML definitions continue to use SharpYaml.
+
+```csharp
+var loader = serviceProvider.GetRequiredService<IDefinitionLoader>();
+loader.LoadDefinition(jsonDefinition); // Uses the serializer registered in dependency injection.
+```
+
+`Deserializers.Json` remains available for callers that explicitly pass a deserializer delegate; it uses the built-in default serializer rather than resolving one from dependency injection.
+
+The default serializer writes runtime type metadata for values declared as `object`, abstract classes, or interfaces. It can read common Newtonsoft.Json `$type` and `$values` metadata forms from existing workflow data. A custom serializer should preserve runtime types for polymorphic workflow state if applications rely on them. Type metadata resolves .NET runtime types, so treat persisted JSON as trusted input or register a serializer with a stricter type policy. See [persistence and serializer configuration](persistence.md) for details.
 
 Install the `WorkflowCore.DSL` package from nuget and call `AddWorkflowDSL` on your service collection.
 Then grab the `DefinitionLoader` from the IoC container and call the `.LoadDefinition` method

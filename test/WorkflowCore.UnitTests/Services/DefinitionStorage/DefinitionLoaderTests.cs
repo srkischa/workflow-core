@@ -1,6 +1,6 @@
 ﻿using FakeItEasy;
 using FluentAssertions;
-using Newtonsoft.Json;
+using System.Text.Json;
 using System;
 using System.Linq;
 using WorkflowCore.Interface;
@@ -88,11 +88,11 @@ namespace WorkflowCore.UnitTests.Services.DefinitionStorage
             var json =
                 "{" +
                 "\"Id\": \"Issue1428\", \"Version\": 1," +
-                "\"DataType\": " + JsonConvert.ToString(dataType) + "," +
+                "\"DataType\": " + JsonSerializer.Serialize(dataType) + "," +
                 "\"Steps\": [{" +
                     "\"Id\": \"UpdateStatus\"," +
                     "\"Name\": \"Update internal status\"," +
-                    "\"StepType\": " + JsonConvert.ToString(stepType) + "," +
+                    "\"StepType\": " + JsonSerializer.Serialize(stepType) + "," +
                     "\"Inputs\": {" +
                         "\"MessageId\": \"data.MessageId\"," +
                         "\"Status\": \"\\\"waits-for-batching\\\"\"" +

@@ -1,7 +1,6 @@
 using System;
 using Azure;
 using Azure.Data.Tables;
-using Newtonsoft.Json;
 using WorkflowCore.Models;
 
 namespace WorkflowCore.Providers.Azure.Models
@@ -16,8 +15,6 @@ namespace WorkflowCore.Providers.Azure.Models
         public string CommandName { get; set; }
         public string Data { get; set; }
         public long ExecuteTime { get; set; }
-
-        private static JsonSerializerSettings SerializerSettings = new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.All };
 
         public static ScheduledCommandTableEntity FromInstance(ScheduledCommand instance, string rowKey = null)
         {

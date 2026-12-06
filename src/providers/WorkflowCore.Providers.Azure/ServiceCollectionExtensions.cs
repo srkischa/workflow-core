@@ -33,7 +33,7 @@ namespace Microsoft.Extensions.DependencyInjection
             string subscriptionName)
         {
             options.UseEventHub(sp => new ServiceBusLifeCycleEventHub(
-                connectionString, topicName, subscriptionName, sp.GetService<ILoggerFactory>()));
+                connectionString, topicName, subscriptionName, sp.GetService<ILoggerFactory>(), sp.GetRequiredService<IWorkflowSerializer>()));
 
             return options;
         }
@@ -46,7 +46,7 @@ namespace Microsoft.Extensions.DependencyInjection
             string subscriptionName)
         {
             options.UseEventHub(sp => new ServiceBusLifeCycleEventHub(
-                fullyQualifiedNamespace, tokenCredential, topicName, subscriptionName, sp.GetService<ILoggerFactory>()));
+                fullyQualifiedNamespace, tokenCredential, topicName, subscriptionName, sp.GetService<ILoggerFactory>(), sp.GetRequiredService<IWorkflowSerializer>()));
 
             return options;
         }
@@ -66,7 +66,7 @@ namespace Microsoft.Extensions.DependencyInjection
             options.Services.AddSingleton<ICosmosClientFactory>(sp => new CosmosClientFactory(connectionString, clientOptions));
             options.Services.AddTransient<ICosmosDbProvisioner>(sp => new CosmosDbProvisioner(sp.GetService<ICosmosClientFactory>(), cosmosDbStorageOptions));
             options.Services.AddSingleton<IWorkflowPurger>(sp => new WorkflowPurger(sp.GetService<ICosmosClientFactory>(), databaseId, cosmosDbStorageOptions));
-            options.UsePersistence(sp => new CosmosDbPersistenceProvider(sp.GetService<ICosmosClientFactory>(), databaseId, sp.GetService<ICosmosDbProvisioner>(), cosmosDbStorageOptions));
+            options.UsePersistence(sp => new CosmosDbPersistenceProvider(sp.GetService<ICosmosClientFactory>(), databaseId, sp.GetService<ICosmosDbProvisioner>(), cosmosDbStorageOptions, sp.GetRequiredService<IWorkflowSerializer>()));
             return options;
         }
 
@@ -85,7 +85,7 @@ namespace Microsoft.Extensions.DependencyInjection
             options.Services.AddSingleton<ICosmosClientFactory>(sp => new CosmosClientFactory(client));
             options.Services.AddTransient<ICosmosDbProvisioner>(sp => new CosmosDbProvisioner(sp.GetService<ICosmosClientFactory>(), cosmosDbStorageOptions));
             options.Services.AddSingleton<IWorkflowPurger>(sp => new WorkflowPurger(sp.GetService<ICosmosClientFactory>(), databaseId, cosmosDbStorageOptions));
-            options.UsePersistence(sp => new CosmosDbPersistenceProvider(sp.GetService<ICosmosClientFactory>(), databaseId, sp.GetService<ICosmosDbProvisioner>(), cosmosDbStorageOptions));
+            options.UsePersistence(sp => new CosmosDbPersistenceProvider(sp.GetService<ICosmosClientFactory>(), databaseId, sp.GetService<ICosmosDbProvisioner>(), cosmosDbStorageOptions, sp.GetRequiredService<IWorkflowSerializer>()));
             return options;
         }
 
@@ -102,7 +102,7 @@ namespace Microsoft.Extensions.DependencyInjection
             options.Services.AddSingleton<ICosmosClientFactory>(sp => new CosmosClientFactory(sp.GetService<CosmosClient>()));
             options.Services.AddTransient<ICosmosDbProvisioner>(sp => new CosmosDbProvisioner(sp.GetService<ICosmosClientFactory>(), cosmosDbStorageOptions));
             options.Services.AddSingleton<IWorkflowPurger>(sp => new WorkflowPurger(sp.GetService<ICosmosClientFactory>(), databaseId, cosmosDbStorageOptions));
-            options.UsePersistence(sp => new CosmosDbPersistenceProvider(sp.GetService<ICosmosClientFactory>(), databaseId, sp.GetService<ICosmosDbProvisioner>(), cosmosDbStorageOptions));
+            options.UsePersistence(sp => new CosmosDbPersistenceProvider(sp.GetService<ICosmosClientFactory>(), databaseId, sp.GetService<ICosmosDbProvisioner>(), cosmosDbStorageOptions, sp.GetRequiredService<IWorkflowSerializer>()));
             return options;
         }
 
@@ -121,7 +121,7 @@ namespace Microsoft.Extensions.DependencyInjection
             options.Services.AddSingleton<ICosmosClientFactory>(sp => new CosmosClientFactory(accountEndpoint, tokenCredential));
             options.Services.AddTransient<ICosmosDbProvisioner>(sp => new CosmosDbProvisioner(sp.GetService<ICosmosClientFactory>(), cosmosDbStorageOptions));
             options.Services.AddSingleton<IWorkflowPurger>(sp => new WorkflowPurger(sp.GetService<ICosmosClientFactory>(), databaseId, cosmosDbStorageOptions));
-            options.UsePersistence(sp => new CosmosDbPersistenceProvider(sp.GetService<ICosmosClientFactory>(), databaseId, sp.GetService<ICosmosDbProvisioner>(), cosmosDbStorageOptions));
+            options.UsePersistence(sp => new CosmosDbPersistenceProvider(sp.GetService<ICosmosClientFactory>(), databaseId, sp.GetService<ICosmosDbProvisioner>(), cosmosDbStorageOptions, sp.GetRequiredService<IWorkflowSerializer>()));
             return options;
         }
 
@@ -131,7 +131,7 @@ namespace Microsoft.Extensions.DependencyInjection
             string tableNamePrefix = "WorkflowCore")
         {
             options.Services.AddSingleton<TableServiceClient>(sp => new TableServiceClient(connectionString));
-            options.UsePersistence(sp => new AzureTableStoragePersistenceProvider(sp.GetService<TableServiceClient>(), tableNamePrefix, sp.GetService<ILoggerFactory>()));
+            options.UsePersistence(sp => new AzureTableStoragePersistenceProvider(sp.GetService<TableServiceClient>(), tableNamePrefix, sp.GetService<ILoggerFactory>(), sp.GetRequiredService<IWorkflowSerializer>()));
             return options;
         }
 
@@ -141,7 +141,7 @@ namespace Microsoft.Extensions.DependencyInjection
             string tableNamePrefix = "WorkflowCore")
         {
             options.Services.AddSingleton(tableServiceClient);
-            options.UsePersistence(sp => new AzureTableStoragePersistenceProvider(sp.GetService<TableServiceClient>(), tableNamePrefix, sp.GetService<ILoggerFactory>()));
+            options.UsePersistence(sp => new AzureTableStoragePersistenceProvider(sp.GetService<TableServiceClient>(), tableNamePrefix, sp.GetService<ILoggerFactory>(), sp.GetRequiredService<IWorkflowSerializer>()));
             return options;
         }
 
@@ -152,7 +152,7 @@ namespace Microsoft.Extensions.DependencyInjection
             string tableNamePrefix = "WorkflowCore")
         {
             options.Services.AddSingleton<TableServiceClient>(sp => new TableServiceClient(serviceUri, tokenCredential));
-            options.UsePersistence(sp => new AzureTableStoragePersistenceProvider(sp.GetService<TableServiceClient>(), tableNamePrefix, sp.GetService<ILoggerFactory>()));
+            options.UsePersistence(sp => new AzureTableStoragePersistenceProvider(sp.GetService<TableServiceClient>(), tableNamePrefix, sp.GetService<ILoggerFactory>(), sp.GetRequiredService<IWorkflowSerializer>()));
             return options;
         }
     }

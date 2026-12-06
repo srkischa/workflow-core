@@ -1,79 +1,21 @@
 # Persistence
 
-## JSON serialization migration
+## JSON serialization and dependency injection
 
-This fork plans to use `System.Text.Json` as its built-in JSON serializer while allowing applications to register a replacement through dependency injection. The serializer registration API and provider coverage are not implemented yet; see the [modernization notes](../MODERNIZATION.md).
-
-The Entity Framework configuration example below uses the current Newtonsoft.Json implementation. Keep it as legacy guidance for projects on that implementation; its `SerializationBinder` setup is not the planned API for the serializer migration.
-
-Since workflows are typically long running processes, they will need to be persisted to storage between steps.
-There are several persistence providers available as separate Nuget packages.
-
-* MemoryPersistenceProvider *(Default provider, for demo and testing purposes)*
-* [MongoDB](https://github.com/danielgerlag/workflow-core/tree/master/src/providers/WorkflowCore.Persistence.MongoDB)
-* [SQL Server](https://github.com/danielgerlag/workflow-core/tree/master/src/providers/WorkflowCore.Persistence.SqlServer)
-* [PostgreSQL](https://github.com/danielgerlag/workflow-core/tree/master/src/providers/WorkflowCore.Persistence.PostgreSQL)
-* [Sqlite](https://github.com/danielgerlag/workflow-core/tree/master/src/providers/WorkflowCore.Persistence.Sqlite)
-* [Amazon DynamoDB](https://github.com/danielgerlag/workflow-core/tree/master/src/providers/WorkflowCore.Providers.AWS)
-* [Cosmos DB](https://github.com/danielgerlag/workflow-core/tree/master/src/providers/WorkflowCore.Providers.Azure)
-* [Azure Table Storage](https://github.com/danielgerlag/workflow-core/tree/master/src/providers/WorkflowCore.Providers.Azure)
-* [Redis](redis.md)
-* [Oracle](https://github.com/danielgerlag/workflow-core/tree/master/src/providers/WorkflowCore.Persistence.Oracle)
-
-## Legacy: restricting deserialized types (Newtonsoft.Json Entity Framework providers)
-
-The Entity Framework based providers (SQL Server, PostgreSQL, MySQL, Sqlite, Oracle) store workflow data as JSON with `TypeNameHandling.All`, so the type of each object is read from the stored data.
-As a defense-in-depth measure, you can supply a `SerializationBinder` that only allows the types your workflows use, so that a tampered row cannot instantiate arbitrary types.
+Persistence providers use the `IWorkflowSerializer` registered with Workflow Core. The default is `SystemTextJsonWorkflowSerializer`. Register a custom implementation before `AddWorkflow` to replace it:
 
 ```csharp
-using System;
-using System.Collections.Generic;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Serialization;
-using WorkflowCore.Interface;
-using WorkflowCore.Persistence.EntityFramework.Services;
-using WorkflowCore.Persistence.Sqlite;
-
-public class MyData
-{
-    public List<string> Tags { get; set; }
-}
-
-public class AllowListBinder : DefaultSerializationBinder
-{
-    // MyData.Tags is stored with its own type name, so List<string> must be allowed too
-    private static readonly HashSet<Type> Allowed = new HashSet<Type> { typeof(MyData), typeof(List<string>) };
-
-    public override Type BindToType(string assemblyName, string typeName)
-    {
-        var type = base.BindToType(assemblyName, typeName);
-        // Generic and array types are excluded because their type arguments come from outside the assembly
-        var isEngineType = type.Assembly == typeof(IWorkflowHost).Assembly && !type.IsGenericType && !type.IsArray;
-        if (!Allowed.Contains(type) && !isEngineType)
-            throw new JsonSerializationException($"Type '{typeName}' is not allowed.");
-
-        return type;
-    }
-}
-
-var binder = new AllowListBinder();
-
-services.AddWorkflow(x =>
-{
-    x.UseSqlite(@"Data Source=database.db;", true);
-    x.UsePersistence(sp => new EntityFrameworkPersistenceProvider(new SqliteContextFactory(@"Data Source=database.db;"), true, false,
-        settings => settings.SerializationBinder = binder));
-});
+services.AddSingleton<IWorkflowSerializer, MyWorkflowSerializer>();
+services.AddWorkflow(options => options.UseSqlite("Data Source=database.db;", true));
 ```
 
-Persistence providers are registered as transient, so the configure action runs every time a provider is resolved.
-Create the binder once, outside the lambda, so its type cache is reused; the shared instance must be thread-safe.
+`AddWorkflow` adds the default serializer only when no `IWorkflowSerializer` registration exists. The configured instance is passed to the built-in Entity Framework (including large-data), MongoDB, AWS DynamoDB/Kinesis, Azure Cosmos DB/Table Storage/Service Bus, and Redis providers. Core workflow data and the DSL JSON loader also use it.
 
-The binder must allow every non-primitive type that is persisted, including collection types such as `List<T>` and their generic arguments, as well as any types stored in step outcomes, event data or extension attributes.
-Workflow Core's own types (e.g. step persistence data) live in the `WorkflowCore` assembly, whose non-generic types the example above allows.
-Allowing types by assembly also trusts the concrete types their members declare, since those are created without consulting the binder.
-Where practical, list the specific types your application persists instead.
-Changing `TypeNameHandling` or other settings that affect the JSON format may make existing persisted data unreadable.
+`IWorkflowSerializer` exposes generic and runtime-type overloads for `Serialize` and `Deserialize`. A replacement must support the data types your workflows persist, including polymorphic values stored in `object`, abstract, or interface properties. For example, an adapter for another library can implement those four methods and be registered as `MyWorkflowSerializer` above.
+
+The default serializer reads common Newtonsoft.Json `$type` and `$values` metadata forms to help restore existing persisted records. New writes use the default serializer's own format. MongoDB now stores `WorkflowInstance.Data` as a JSON string inside BSON; it continues to read records that used the earlier BSON document representation. Queries that inspect fields inside MongoDB workflow data may need updating. Before switching a running system to a different serializer, confirm that it can read the existing records and that all application instances use a compatible format. Back up or migrate persisted workflow data when formats are incompatible.
+
+The default serializer resolves runtime type names embedded in persisted JSON. Keep that data trusted, or supply a custom serializer with an appropriate type allowlist for your application.
 
 ## Implementing a custom persistence provider
 

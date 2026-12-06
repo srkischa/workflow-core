@@ -51,13 +51,13 @@ namespace Microsoft.Extensions.DependencyInjection
 
         public static WorkflowOptions UseRedisPersistence(this WorkflowOptions options, string connectionString, string prefix, bool deleteComplete = false)
         {
-            options.UsePersistence(sp => new RedisPersistenceProvider(connectionString, prefix, deleteComplete, sp.GetService<ILoggerFactory>()));
+            options.UsePersistence(sp => new RedisPersistenceProvider(connectionString, prefix, deleteComplete, sp.GetService<ILoggerFactory>(), sp.GetRequiredService<IWorkflowSerializer>()));
             return options;
         }
 
         public static WorkflowOptions UseRedisEventHub(this WorkflowOptions options, string connectionString, string channel)
         {
-            options.UseEventHub(sp => new RedisLifeCycleEventHub(connectionString, channel, sp.GetService<ILoggerFactory>()));
+            options.UseEventHub(sp => new RedisLifeCycleEventHub(connectionString, channel, sp.GetService<ILoggerFactory>(), sp.GetRequiredService<IWorkflowSerializer>()));
             return options;
         }
     }

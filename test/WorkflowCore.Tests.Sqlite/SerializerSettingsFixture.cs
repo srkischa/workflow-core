@@ -3,14 +3,12 @@ using System.Linq;
 using System.Threading.Tasks;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Serialization;
 using WorkflowCore.Interface;
 using WorkflowCore.Models;
-using WorkflowCore.Persistence.EntityFramework;
 using WorkflowCore.Persistence.EntityFramework.Models;
 using WorkflowCore.Persistence.EntityFramework.Services;
 using WorkflowCore.Persistence.Sqlite;
+using WorkflowCore.Services;
 using Xunit;
 
 namespace WorkflowCore.Tests.Sqlite
@@ -25,77 +23,33 @@ namespace WorkflowCore.Tests.Sqlite
             _connectionString = setup.ConnectionString;
         }
 
-        [Fact]
-        public void Default_settings_should_serialize_identically_to_previous_settings()
-        {
-            var previousSettings = new JsonSerializerSettings
-            {
-                TypeNameHandling = TypeNameHandling.All,
-                ObjectCreationHandling = ObjectCreationHandling.Replace
-            };
-            var data = new AllowedData { Value = 7 };
-
-            var json = JsonConvert.SerializeObject(data, ExtensionMethods.CreateSerializerSettings());
-
-            json.Should().Be(JsonConvert.SerializeObject(data, previousSettings));
-        }
-
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
-        public async Task Configured_binder_should_round_trip_allowed_type(bool largeDataOptimized)
+        public async Task Configured_serializer_is_used_for_persistence_and_restore(bool largeDataOptimized)
         {
-            var subject = BuildProvider(s => s.SerializationBinder = new AllowListBinder(), largeDataOptimized);
+            var serializer = new PrefixedWorkflowSerializer(new SystemTextJsonWorkflowSerializer());
+            var subject = BuildProvider(serializer, largeDataOptimized);
             var workflowId = await subject.CreateNewWorkflow(BuildWorkflow());
 
-            var retrieved = await subject.GetWorkflowInstance(workflowId);
+            using (var db = new SqliteContextFactory(_connectionString).Build())
+            {
+                var persisted = db.Set<PersistedWorkflow>().AsNoTracking().Single(x => x.InstanceId == new Guid(workflowId));
+                persisted.Data.Should().StartWith(PrefixedWorkflowSerializer.Marker);
+            }
 
+            var retrieved = await subject.GetWorkflowInstance(workflowId);
             retrieved.Data.Should().BeOfType<AllowedData>().Which.Value.Should().Be(7);
         }
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public async Task Configured_binder_should_reject_disallowed_type(bool largeDataOptimized)
-        {
-            var subject = BuildProvider(s => s.SerializationBinder = new AllowListBinder(), largeDataOptimized);
-            var workflowId = await subject.CreateNewWorkflow(BuildWorkflow());
-            OverwriteData(workflowId, new DisallowedData());
-
-            await Assert.ThrowsAsync<JsonSerializationException>(() => subject.GetWorkflowInstance(workflowId));
-        }
-
-        [Fact]
-        public async Task Default_settings_should_not_restrict_types()
-        {
-            var subject = BuildProvider(null, false);
-            var workflowId = await subject.CreateNewWorkflow(BuildWorkflow());
-            OverwriteData(workflowId, new DisallowedData());
-
-            var retrieved = await subject.GetWorkflowInstance(workflowId);
-
-            retrieved.Data.Should().BeOfType<DisallowedData>();
-        }
-
-        // Calls go through IPersistenceProvider because LargeDataOptimizedEntityFrameworkPersistenceProvider hides the base methods with 'new'
-        private IPersistenceProvider BuildProvider(Action<JsonSerializerSettings> configureSerializer, bool largeDataOptimized)
+        private IPersistenceProvider BuildProvider(IWorkflowSerializer serializer, bool largeDataOptimized)
         {
             var contextFactory = new SqliteContextFactory(_connectionString);
             IPersistenceProvider provider = largeDataOptimized
-                ? new LargeDataOptimizedEntityFrameworkPersistenceProvider(contextFactory, true, false, configureSerializer)
-                : new EntityFrameworkPersistenceProvider(contextFactory, true, false, configureSerializer);
+                ? new LargeDataOptimizedEntityFrameworkPersistenceProvider(contextFactory, true, false, serializer)
+                : new EntityFrameworkPersistenceProvider(contextFactory, true, false, serializer);
             provider.EnsureStoreExists();
             return provider;
-        }
-
-        private void OverwriteData(string workflowId, object data)
-        {
-            using (var db = new SqliteContextFactory(_connectionString).Build())
-            {
-                var persisted = db.Set<PersistedWorkflow>().AsTracking().Single(x => x.InstanceId == new Guid(workflowId));
-                persisted.Data = JsonConvert.SerializeObject(data, ExtensionMethods.CreateSerializerSettings());
-                db.SaveChanges();
-            }
         }
 
         private static WorkflowInstance BuildWorkflow() => new WorkflowInstance
@@ -111,19 +65,28 @@ namespace WorkflowCore.Tests.Sqlite
             public int Value { get; set; }
         }
 
-        public class DisallowedData
+        private sealed class PrefixedWorkflowSerializer : IWorkflowSerializer
         {
-        }
+            public const string Marker = "custom:";
+            private readonly IWorkflowSerializer _inner;
 
-        private class AllowListBinder : DefaultSerializationBinder
-        {
-            public override Type BindToType(string assemblyName, string typeName)
+            public PrefixedWorkflowSerializer(IWorkflowSerializer inner)
             {
-                var type = base.BindToType(assemblyName, typeName);
-                if (type != typeof(AllowedData))
-                    throw new JsonSerializationException($"Type '{typeName}' is not allowed.");
+                _inner = inner;
+            }
 
-                return type;
+            public string Serialize<T>(T? value) => Serialize(value, typeof(T));
+
+            public string Serialize(object? value, Type inputType) => Marker + _inner.Serialize(value, inputType);
+
+            public T? Deserialize<T>(string? serialized) => (T?)Deserialize(serialized, typeof(T));
+
+            public object? Deserialize(string? serialized, Type targetType)
+            {
+                if (serialized == null || !serialized.StartsWith(Marker, StringComparison.Ordinal))
+                    throw new InvalidOperationException("The configured serializer marker is missing.");
+
+                return _inner.Deserialize(serialized.Substring(Marker.Length), targetType);
             }
         }
     }

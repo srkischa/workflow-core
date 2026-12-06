@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using WorkflowCore.Interface;
 using WorkflowCore.Models;
 using WorkflowCore.Providers.Azure.Models;
+using WorkflowCore.Services;
 
 namespace WorkflowCore.Providers.Azure.Services
 {
@@ -16,6 +17,7 @@ namespace WorkflowCore.Providers.Azure.Services
     {
         private readonly TableServiceClient _tableServiceClient;
         private readonly ILogger _logger;
+        private readonly IWorkflowSerializer _serializer;
         private readonly string _workflowTableName;
         private readonly string _eventTableName;
         private readonly string _subscriptionTableName;
@@ -32,9 +34,19 @@ namespace WorkflowCore.Providers.Azure.Services
             TableServiceClient tableServiceClient,
             string tableNamePrefix = "WorkflowCore",
             ILoggerFactory loggerFactory = null)
+            : this(tableServiceClient, tableNamePrefix, loggerFactory, new SystemTextJsonWorkflowSerializer())
+        {
+        }
+
+        public AzureTableStoragePersistenceProvider(
+            TableServiceClient tableServiceClient,
+            string tableNamePrefix,
+            ILoggerFactory loggerFactory,
+            IWorkflowSerializer serializer)
         {
             _tableServiceClient = tableServiceClient;
             _logger = loggerFactory?.CreateLogger<AzureTableStoragePersistenceProvider>();
+            _serializer = serializer ?? throw new ArgumentNullException(nameof(serializer));
             _workflowTableName = $"{tableNamePrefix}Workflows";
             _eventTableName = $"{tableNamePrefix}Events";
             _subscriptionTableName = $"{tableNamePrefix}Subscriptions";
@@ -65,14 +77,14 @@ namespace WorkflowCore.Providers.Azure.Services
         public async Task<string> CreateNewWorkflow(WorkflowInstance workflow, CancellationToken cancellationToken = default)
         {
             workflow.Id = Guid.NewGuid().ToString();
-            var entity = WorkflowTableEntity.FromInstance(workflow);
+            var entity = WorkflowTableEntity.FromInstance(workflow, _serializer);
             await _workflowTable.Value.AddEntityAsync(entity, cancellationToken);
             return workflow.Id;
         }
 
         public async Task PersistWorkflow(WorkflowInstance workflow, CancellationToken cancellationToken = default)
         {
-            var entity = WorkflowTableEntity.FromInstance(workflow);
+            var entity = WorkflowTableEntity.FromInstance(workflow, _serializer);
             await _workflowTable.Value.UpsertEntityAsync(entity, TableUpdateMode.Replace, cancellationToken);
         }
 
@@ -118,7 +130,7 @@ namespace WorkflowCore.Providers.Azure.Services
             try
             {
                 var response = await _workflowTable.Value.GetEntityAsync<WorkflowTableEntity>("workflow", id, cancellationToken: cancellationToken);
-                return WorkflowTableEntity.ToInstance(response.Value);
+                return WorkflowTableEntity.ToInstance(response.Value, _serializer);
             }
             catch (RequestFailedException ex) when (ex.Status == 404)
             {
@@ -178,13 +190,13 @@ namespace WorkflowCore.Providers.Azure.Services
                 await enumerator.DisposeAsync();
             }
 
-            return entities.Skip(skip).Take(take).Select(WorkflowTableEntity.ToInstance);
+            return entities.Skip(skip).Take(take).Select(x => WorkflowTableEntity.ToInstance(x, _serializer));
         }
 
         public async Task<string> CreateEvent(Event newEvent, CancellationToken cancellationToken = default)
         {
             newEvent.Id = Guid.NewGuid().ToString();
-            var entity = EventTableEntity.FromInstance(newEvent);
+            var entity = EventTableEntity.FromInstance(newEvent, _serializer);
             await _eventTable.Value.AddEntityAsync(entity, cancellationToken);
             return newEvent.Id;
         }
@@ -194,7 +206,7 @@ namespace WorkflowCore.Providers.Azure.Services
             try
             {
                 var response = await _eventTable.Value.GetEntityAsync<EventTableEntity>("event", id, cancellationToken: cancellationToken);
-                return EventTableEntity.ToInstance(response.Value);
+                return EventTableEntity.ToInstance(response.Value, _serializer);
             }
             catch (RequestFailedException ex) when (ex.Status == 404)
             {
@@ -287,7 +299,7 @@ namespace WorkflowCore.Providers.Azure.Services
         public async Task<string> CreateEventSubscription(EventSubscription subscription, CancellationToken cancellationToken = default)
         {
             subscription.Id = Guid.NewGuid().ToString();
-            var entity = SubscriptionTableEntity.FromInstance(subscription);
+            var entity = SubscriptionTableEntity.FromInstance(subscription, _serializer);
             await _subscriptionTable.Value.AddEntityAsync(entity, cancellationToken);
             return subscription.Id;
         }
@@ -308,7 +320,7 @@ namespace WorkflowCore.Providers.Azure.Services
                 {
                     foreach (var entity in enumerator.Current.Values)
                     {
-                        result.Add(SubscriptionTableEntity.ToInstance(entity));
+                        result.Add(SubscriptionTableEntity.ToInstance(entity, _serializer));
                     }
                 }
             }
@@ -329,7 +341,7 @@ namespace WorkflowCore.Providers.Azure.Services
             try
             {
                 var response = await _subscriptionTable.Value.GetEntityAsync<SubscriptionTableEntity>("subscription", eventSubscriptionId, cancellationToken: cancellationToken);
-                return SubscriptionTableEntity.ToInstance(response.Value);
+                return SubscriptionTableEntity.ToInstance(response.Value, _serializer);
             }
             catch (RequestFailedException ex) when (ex.Status == 404)
             {

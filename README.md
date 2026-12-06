@@ -6,9 +6,7 @@ Workflow Core is a lightweight embeddable workflow engine for long-running proce
 
 ## Modernization
 
-This fork is being modernized to target **.NET 10 and .NET 11 only**, dropping the .NET Standard 2.0 target. The JSON migration will use `System.Text.Json` by default while keeping the serializer replaceable through dependency injection, so applications can provide their own implementation.
-
-These are the goals for this fork; the migration is in progress and is not complete yet. See [MODERNIZATION.md](MODERNIZATION.md) for the scope and compatibility notes.
+This fork targets **.NET 10 and .NET 11 only**; .NET Standard 2.0 has been removed. Shared build settings enable nullable reference analysis, and package versions are managed centrally. Workflow Core uses `System.Text.Json` by default and exposes `IWorkflowSerializer` so applications can provide a replacement through dependency injection. See [MODERNIZATION.md](MODERNIZATION.md) for current status and [the persistence guide](docs/persistence.md) for serializer registration and compatibility notes.
 
 ### Announcements
 

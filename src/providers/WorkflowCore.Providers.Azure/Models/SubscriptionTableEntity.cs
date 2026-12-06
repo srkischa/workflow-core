@@ -1,7 +1,7 @@
 using System;
 using Azure;
 using Azure.Data.Tables;
-using Newtonsoft.Json;
+using WorkflowCore.Interface;
 using WorkflowCore.Models;
 
 namespace WorkflowCore.Providers.Azure.Models
@@ -24,9 +24,7 @@ namespace WorkflowCore.Providers.Azure.Models
         public string ExternalWorkerId { get; set; }
         public DateTime? ExternalTokenExpiry { get; set; }
 
-        private static JsonSerializerSettings SerializerSettings = new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.All };
-
-        public static SubscriptionTableEntity FromInstance(EventSubscription instance)
+        public static SubscriptionTableEntity FromInstance(EventSubscription instance, IWorkflowSerializer serializer)
         {
             return new SubscriptionTableEntity
             {
@@ -41,14 +39,14 @@ namespace WorkflowCore.Providers.Azure.Models
                 ExternalToken = instance.ExternalToken,
                 ExternalWorkerId = instance.ExternalWorkerId,
                 ExternalTokenExpiry = instance.ExternalTokenExpiry.HasValue ? EnsureUtc(instance.ExternalTokenExpiry.Value) : (DateTime?)null,
-                SubscriptionData = JsonConvert.SerializeObject(instance.SubscriptionData, SerializerSettings),
+                SubscriptionData = serializer.Serialize(instance.SubscriptionData),
             };
         }
 
         private static DateTime EnsureUtc(DateTime dt) =>
             dt.Kind == DateTimeKind.Utc ? dt : DateTime.SpecifyKind(dt, DateTimeKind.Utc);
 
-        public static EventSubscription ToInstance(SubscriptionTableEntity entity)
+        public static EventSubscription ToInstance(SubscriptionTableEntity entity, IWorkflowSerializer serializer)
         {
             return new EventSubscription
             {
@@ -62,7 +60,7 @@ namespace WorkflowCore.Providers.Azure.Models
                 ExternalToken = entity.ExternalToken,
                 ExternalWorkerId = entity.ExternalWorkerId,
                 ExternalTokenExpiry = entity.ExternalTokenExpiry,
-                SubscriptionData = JsonConvert.DeserializeObject(entity.SubscriptionData, SerializerSettings),
+                SubscriptionData = serializer.Deserialize(entity.SubscriptionData, typeof(object)),
             };
         }
     }

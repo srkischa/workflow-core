@@ -1,7 +1,7 @@
 using System;
 using Azure;
 using Azure.Data.Tables;
-using Newtonsoft.Json;
+using WorkflowCore.Interface;
 using WorkflowCore.Models;
 
 namespace WorkflowCore.Providers.Azure.Models
@@ -19,9 +19,7 @@ namespace WorkflowCore.Providers.Azure.Models
         public DateTime EventTime { get; set; }
         public bool IsProcessed { get; set; }
 
-        private static JsonSerializerSettings SerializerSettings = new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.All };
-
-        public static EventTableEntity FromInstance(Event instance)
+        public static EventTableEntity FromInstance(Event instance, IWorkflowSerializer serializer)
         {
             return new EventTableEntity
             {
@@ -31,14 +29,14 @@ namespace WorkflowCore.Providers.Azure.Models
                 EventKey = instance.EventKey,
                 EventTime = EnsureUtc(instance.EventTime),
                 IsProcessed = instance.IsProcessed,
-                EventData = JsonConvert.SerializeObject(instance.EventData, SerializerSettings),
+                EventData = serializer.Serialize(instance.EventData),
             };
         }
 
         private static DateTime EnsureUtc(DateTime dt) =>
             dt.Kind == DateTimeKind.Utc ? dt : DateTime.SpecifyKind(dt, DateTimeKind.Utc);
 
-        public static Event ToInstance(EventTableEntity entity)
+        public static Event ToInstance(EventTableEntity entity, IWorkflowSerializer serializer)
         {
             return new Event
             {
@@ -47,7 +45,7 @@ namespace WorkflowCore.Providers.Azure.Models
                 EventKey = entity.EventKey,
                 EventTime = entity.EventTime,
                 IsProcessed = entity.IsProcessed,
-                EventData = JsonConvert.DeserializeObject(entity.EventData, SerializerSettings),
+                EventData = serializer.Deserialize(entity.EventData, typeof(object)),
             };
         }
     }

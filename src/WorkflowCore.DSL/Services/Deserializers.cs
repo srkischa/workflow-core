@@ -1,7 +1,7 @@
 ﻿using System;
-using Newtonsoft.Json;
 using SharpYaml.Serialization;
 using WorkflowCore.Models.DefinitionStorage.v1;
+using WorkflowCore.Services;
 
 namespace WorkflowCore.Services.DefinitionStorage
 {
@@ -9,8 +9,10 @@ namespace WorkflowCore.Services.DefinitionStorage
     {
         private static Serializer yamlSerializer = new Serializer();
 
+        private static readonly SystemTextJsonWorkflowSerializer jsonSerializer = new SystemTextJsonWorkflowSerializer();
+
         public static Func<string, DefinitionSourceV1> Json = (source) =>
-            JsonConvert.DeserializeObject<DefinitionSourceV1>(source, new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.None });
+            jsonSerializer.Deserialize<DefinitionSourceV1>(source);
 
         public static Func<string, DefinitionSourceV1> Yaml = (source) => yamlSerializer.DeserializeInto(source, new DefinitionSourceV1());
     }

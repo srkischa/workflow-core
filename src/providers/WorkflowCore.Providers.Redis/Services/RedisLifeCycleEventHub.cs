@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Newtonsoft.Json;
+using WorkflowCore.Services;
 using StackExchange.Redis;
 using WorkflowCore.Interface;
 using WorkflowCore.Models.LifeCycleEvents;
@@ -15,12 +15,18 @@ namespace WorkflowCore.Providers.Redis.Services
         private readonly string _connectionString;
         private readonly string _channel;
         private ICollection<Action<LifeCycleEvent>> _subscribers = new HashSet<Action<LifeCycleEvent>>();
-        private readonly JsonSerializerSettings _serializerSettings = new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.All };
+        private readonly IWorkflowSerializer _serializer;
         private IConnectionMultiplexer _multiplexer;
         private ISubscriber _subscriber;
 
         public RedisLifeCycleEventHub(string connectionString, string channel, ILoggerFactory logFactory)
+            : this(connectionString, channel, logFactory, new SystemTextJsonWorkflowSerializer())
         {
+        }
+
+        public RedisLifeCycleEventHub(string connectionString, string channel, ILoggerFactory logFactory, IWorkflowSerializer serializer)
+        {
+            _serializer = serializer ?? throw new ArgumentNullException(nameof(serializer));
             _connectionString = connectionString;
             _channel = channel;
             _logger = logFactory.CreateLogger(GetType());
@@ -31,7 +37,7 @@ namespace WorkflowCore.Providers.Redis.Services
             if (_subscriber == null)
                 throw new InvalidOperationException();
 
-            var data = JsonConvert.SerializeObject(evt, _serializerSettings);
+            var data = _serializer.Serialize(evt, typeof(LifeCycleEvent));
             await _subscriber.PublishAsync(_channel, data);
         }
 
@@ -45,7 +51,7 @@ namespace WorkflowCore.Providers.Redis.Services
             _multiplexer = await ConnectionMultiplexer.ConnectAsync(_connectionString);
             _subscriber = _multiplexer.GetSubscriber();
             _subscriber.Subscribe(_channel, (channel, message) => {
-                var evt = JsonConvert.DeserializeObject(message, _serializerSettings);
+                var evt = _serializer.Deserialize<LifeCycleEvent>((string)message);
                 NotifySubscribers((LifeCycleEvent)evt);
             });
         }

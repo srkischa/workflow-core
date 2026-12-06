@@ -2,16 +2,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Newtonsoft.Json;
+using WorkflowCore.Interface;
 using WorkflowCore.Models;
 
 namespace WorkflowCore.Providers.AWS
 {
     internal static class ModelExtensions
     {
-        private static JsonSerializerSettings SerializerSettings = new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.All };
-
-        public static Dictionary<string, AttributeValue> ToDynamoMap(this WorkflowInstance source)
+        public static Dictionary<string, AttributeValue> ToDynamoMap(this WorkflowInstance source, IWorkflowSerializer serializer)
         {
             var result = new Dictionary<string, AttributeValue>();
 
@@ -20,7 +18,7 @@ namespace WorkflowCore.Providers.AWS
             result["version"] = new AttributeValue(source.Version.ToString());
             result["next_execution"] = new AttributeValue { N = (source.NextExecution ?? 0).ToString() };
             result["create_time"] = new AttributeValue { N = source.CreateTime.Ticks.ToString() };
-            result["data"] = new AttributeValue(JsonConvert.SerializeObject(source.Data, SerializerSettings));
+            result["data"] = new AttributeValue(serializer.Serialize(source.Data));
             result["workflow_status"] = new AttributeValue { N = Convert.ToInt32(source.Status).ToString() };
 
             if (!string.IsNullOrEmpty(source.Description))
@@ -35,7 +33,7 @@ namespace WorkflowCore.Providers.AWS
             var pointers = new List<AttributeValue>();
             foreach (var pointer in source.ExecutionPointers)
             {
-                pointers.Add(new AttributeValue(JsonConvert.SerializeObject(pointer, SerializerSettings)));
+                pointers.Add(new AttributeValue(serializer.Serialize(pointer)));
             }
 
             result["pointers"] = new AttributeValue { L = pointers };
@@ -46,7 +44,7 @@ namespace WorkflowCore.Providers.AWS
             return result;
         }
 
-        public static WorkflowInstance ToWorkflowInstance(this Dictionary<string, AttributeValue> source)
+        public static WorkflowInstance ToWorkflowInstance(this Dictionary<string, AttributeValue> source, IWorkflowSerializer serializer)
         {
             var result = new WorkflowInstance
             {
@@ -56,7 +54,7 @@ namespace WorkflowCore.Providers.AWS
                 Status = (WorkflowStatus)Convert.ToInt32(source["workflow_status"].N),
                 NextExecution = Convert.ToInt64(source["next_execution"].N),
                 CreateTime = new DateTime(Convert.ToInt64(source["create_time"].N)),
-                Data = JsonConvert.DeserializeObject(source["data"].S, SerializerSettings)
+                Data = serializer.Deserialize(source["data"].S, typeof(object))
             };
 
             if (source.ContainsKey("description"))
@@ -70,14 +68,14 @@ namespace WorkflowCore.Providers.AWS
             
             foreach (var pointer in source["pointers"].L)
             {
-                var ep = JsonConvert.DeserializeObject<ExecutionPointer>(pointer.S, SerializerSettings);
+                var ep = serializer.Deserialize<ExecutionPointer>(pointer.S);
                 result.ExecutionPointers.Add(ep);
             }
 
             return result;
         }
 
-        public static Dictionary<string, AttributeValue> ToDynamoMap(this EventSubscription source)
+        public static Dictionary<string, AttributeValue> ToDynamoMap(this EventSubscription source, IWorkflowSerializer serializer)
         {
             var result =  new Dictionary<string, AttributeValue>
             {
@@ -88,7 +86,7 @@ namespace WorkflowCore.Providers.AWS
                 ["execution_pointer_id"] = new AttributeValue(source.ExecutionPointerId),
                 ["step_id"] = new AttributeValue(source.StepId.ToString()),
                 ["subscribe_as_of"] = new AttributeValue { N = source.SubscribeAsOf.Ticks.ToString() },
-                ["subscription_data"] = new AttributeValue(JsonConvert.SerializeObject(source.SubscriptionData, SerializerSettings)),
+                ["subscription_data"] = new AttributeValue(serializer.Serialize(source.SubscriptionData)),
                 ["event_slug"] = new AttributeValue($"{source.EventName}:{source.EventKey}")
             };
             if (!string.IsNullOrEmpty(source.ExternalToken))
@@ -103,7 +101,7 @@ namespace WorkflowCore.Providers.AWS
             return result;
         }
 
-        public static EventSubscription ToEventSubscription(this Dictionary<string, AttributeValue> source)
+        public static EventSubscription ToEventSubscription(this Dictionary<string, AttributeValue> source, IWorkflowSerializer serializer)
         {
             var result =  new EventSubscription
             {
@@ -114,7 +112,7 @@ namespace WorkflowCore.Providers.AWS
                 ExecutionPointerId = source["execution_pointer_id"].S,
                 StepId = Convert.ToInt32(source["step_id"].S),
                 SubscribeAsOf = new DateTime(Convert.ToInt64(source["subscribe_as_of"].N)),
-                SubscriptionData = JsonConvert.DeserializeObject(source["subscription_data"].S, SerializerSettings),
+                SubscriptionData = serializer.Deserialize(source["subscription_data"].S, typeof(object)),
             };
             
             if (source.ContainsKey("external_token"))
@@ -129,14 +127,14 @@ namespace WorkflowCore.Providers.AWS
             return result;
         }
 
-        public static Dictionary<string, AttributeValue> ToDynamoMap(this Event source)
+        public static Dictionary<string, AttributeValue> ToDynamoMap(this Event source, IWorkflowSerializer serializer)
         {
             var result = new Dictionary<string, AttributeValue>
             {
                 ["id"] = new AttributeValue(source.Id),
                 ["event_name"] = new AttributeValue(source.EventName),
                 ["event_key"] = new AttributeValue(source.EventKey),
-                ["event_data"] = new AttributeValue(JsonConvert.SerializeObject(source.EventData, SerializerSettings)),
+                ["event_data"] = new AttributeValue(serializer.Serialize(source.EventData)),
                 ["event_time"] = new AttributeValue { N = source.EventTime.Ticks.ToString() },
                 ["event_slug"] = new AttributeValue($"{source.EventName}:{source.EventKey}")
             };
@@ -147,14 +145,14 @@ namespace WorkflowCore.Providers.AWS
             return result;
         }
 
-        public static Event ToEvent(this Dictionary<string, AttributeValue> source)
+        public static Event ToEvent(this Dictionary<string, AttributeValue> source, IWorkflowSerializer serializer)
         {
             var result = new Event
             {
                 Id = source["id"].S,
                 EventName = source["event_name"].S,
                 EventKey = source["event_key"].S,
-                EventData = JsonConvert.DeserializeObject(source["event_data"].S, SerializerSettings),
+                EventData = serializer.Deserialize(source["event_data"].S, typeof(object)),
                 EventTime = new DateTime(Convert.ToInt64(source["event_time"].N)),
                 IsProcessed = (!source.ContainsKey("not_processed"))
             };

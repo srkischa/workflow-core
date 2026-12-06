@@ -6,19 +6,23 @@ This fork is being updated in focused steps. This document describes the intende
 
 - Support .NET 10 and .NET 11 (`net10.0` and `net11.0`).
 - Remove the .NET Standard 2.0 target. This fork is intended for applications using the supported .NET versions, not older runtimes that depended on .NET Standard compatibility.
+- Centralize target frameworks and nullable compiler settings in the repository-level `Directory.Build.props`.
 
 ## JSON serialization
 
-- Replace Newtonsoft.Json as Workflow Core's built-in JSON serializer with `System.Text.Json`.
-- Keep serialization replaceable. Applications should be able to register a serializer through dependency injection rather than having Workflow Core bind serialization behavior directly to `System.Text.Json`.
-- Document the registration API and provider behavior after the implementation settles, including which JSON workflows and persistence providers use it.
+- Use `System.Text.Json` as the built-in serializer.
+- Keep serialization replaceable through `IWorkflowSerializer` and dependency injection.
+- Route workflow data, JSON DSL loading, web request data, persistence providers, and lifecycle event providers through the configured serializer.
+
+## Build configuration
+
+- Manage package versions centrally in `Directory.Packages.props`. Projects keep package references without inline version values.
+- Enable nullable reference analysis through the shared build properties and adopt annotations as code is maintained.
 
 ## Compatibility
 
-Changing target frameworks and JSON serialization can affect package consumers and the format of persisted workflow data. Existing Newtonsoft.Json configuration, such as the Entity Framework `SerializationBinder` example in [the persistence guide](docs/persistence.md), describes the current implementation and is retained as legacy guidance while the migration is underway. It is not the design for the new serializer registration API.
-
-The serializer API and persisted-data migration guidance will be updated alongside the implementation. Do not assume that changing serializers will automatically convert existing persisted records.
+Changing target frameworks and JSON serialization can affect package consumers and persisted workflow data. The default serializer can read common Newtonsoft.Json `$type` and `$values` metadata shapes, but its new writes use a different format for polymorphic values. Custom serializers and existing records must be checked for compatibility before rollout. The [persistence guide](docs/persistence.md) describes registration and migration considerations.
 
 ## Current status
 
-Core, extension, provider, sample, and test projects now target `net10.0` and `net11.0`; older target frameworks have been removed. The JSON serializer migration has not started yet and will be handled separately.
+All projects target `net10.0` and `net11.0`. Newtonsoft.Json has been removed from project package references and JSON call sites; the built-in serializer is registered through `IWorkflowSerializer` and can be replaced through dependency injection. Package versions are centralized, and nullable reference analysis is enabled. Build and runtime verification remain to be done.

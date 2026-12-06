@@ -9,7 +9,7 @@ using WorkflowCore.Models;
 using WorkflowCore.Persistence.EntityFramework.Interfaces;
 using System.Threading;
 using WorkflowCore.Interface;
-using Newtonsoft.Json;
+using WorkflowCore.Services;
 
 namespace WorkflowCore.Persistence.EntityFramework.Services
 {
@@ -18,13 +18,12 @@ namespace WorkflowCore.Persistence.EntityFramework.Services
         private readonly IWorkflowDbContextFactory _contextFactory;
 
         public LargeDataOptimizedEntityFrameworkPersistenceProvider(IWorkflowDbContextFactory contextFactory, bool canCreateDb, bool canMigrateDb)
-            : this(contextFactory, canCreateDb, canMigrateDb, null)
+            : this(contextFactory, canCreateDb, canMigrateDb, new SystemTextJsonWorkflowSerializer())
         {
         }
 
-        /// <inheritdoc cref="EntityFrameworkPersistenceProvider(IWorkflowDbContextFactory, bool, bool, Action{JsonSerializerSettings})"/>
-        public LargeDataOptimizedEntityFrameworkPersistenceProvider(IWorkflowDbContextFactory contextFactory, bool canCreateDb, bool canMigrateDb, Action<JsonSerializerSettings> configureSerializer)
-            : base(contextFactory, canCreateDb, canMigrateDb, configureSerializer)
+        public LargeDataOptimizedEntityFrameworkPersistenceProvider(IWorkflowDbContextFactory contextFactory, bool canCreateDb, bool canMigrateDb, IWorkflowSerializer serializer)
+            : base(contextFactory, canCreateDb, canMigrateDb, serializer)
         {
             _contextFactory = contextFactory;
         }
@@ -67,7 +66,7 @@ namespace WorkflowCore.Persistence.EntityFramework.Services
 
                 foreach (var item in rawResult)
                 {
-                    result.Add(item.ToWorkflowInstance(SerializerSettings));
+                    result.Add(item.ToWorkflowInstance(Serializer));
                 }
 
                 return result;
@@ -87,7 +86,7 @@ namespace WorkflowCore.Persistence.EntityFramework.Services
                     .AsSplitQuery()
                     .FirstAsync(x => x.InstanceId == uid, cancellationToken);
 
-                return raw?.ToWorkflowInstance(SerializerSettings);
+                return raw?.ToWorkflowInstance(Serializer);
             }
         }
 
@@ -111,7 +110,7 @@ namespace WorkflowCore.Persistence.EntityFramework.Services
 
                 var persistedWorkflows = await raw.ToListAsync(cancellationToken);
 
-                return persistedWorkflows.Select(i => i.ToWorkflowInstance(SerializerSettings));
+                return persistedWorkflows.Select(i => i.ToWorkflowInstance(Serializer));
             }
         }
 
@@ -131,7 +130,7 @@ namespace WorkflowCore.Persistence.EntityFramework.Services
                     .AsTracking()
                     .FirstAsync(cancellationToken);
 
-                _ = workflow.ToPersistable(SerializerSettings, existingEntity);
+                _ = workflow.ToPersistable(Serializer, existingEntity);
 
                 await db.SaveChangesAsync(cancellationToken);
 

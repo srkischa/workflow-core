@@ -18,9 +18,16 @@ Use the .UseMongoDB extension method when building your service provider.
 services.AddWorkflow(x => x.UseMongoDB(@"mongodb://localhost:27017", "workflow"));
 ```
 
-### Configuring the ObjectSerializer
+### Configuring serialization
 
-When using MongoDB persistence with user-defined data classes, you need to configure which types are allowed to be deserialized. This is done via the `serializerTypeFilter` parameter:
+Workflow Core uses the dependency-injected `IWorkflowSerializer` for workflow state data. The default is `SystemTextJsonWorkflowSerializer`; to replace it, register your implementation before `AddWorkflow`:
+
+```C#
+services.AddSingleton<IWorkflowSerializer, MyWorkflowSerializer>();
+services.AddWorkflow(x => x.UseMongoDB("mongodb://localhost:27017", "workflow"));
+```
+
+The MongoDB driver's `serializerTypeFilter` controls types used by BSON-native fields and legacy BSON workflow state records. It is separate from the JSON serializer:
 
 ```C#
 services.AddWorkflow(x => x.UseMongoDB(
@@ -35,7 +42,7 @@ This configuration allows:
 - All default MongoDB allowed types (primitives, collections, etc.)
 - Types in your application namespace (e.g., `MyApp.*`)
 
-**Important:** You must configure the serializer to allow your workflow data types, otherwise you will encounter a `BsonSerializationException` when MongoDB tries to deserialize your data.
+**Important:** Configure this filter for types the MongoDB driver reads from BSON-native fields. New `WorkflowInstance.Data` values are read through `IWorkflowSerializer` and do not use this MongoDB type filter.
 
 Example for multiple namespaces:
 
@@ -57,32 +64,6 @@ services.AddWorkflow(x => x.UseMongoDB(
 
 ### State object serialization
 
-By default (to maintain backwards compatibility), the state object is serialized using a two step serialization process using object -> JSON -> BSON serialization.
-This approach has some limitations, for example you cannot control which types will be used in MongoDB for particular fields and you cannot use basic types that are not present in JSON (decimal, timestamp, etc).
+New `WorkflowInstance.Data` values are serialized by the configured `IWorkflowSerializer` and stored as a BSON string. Existing records that stored workflow data as BSON documents continue to use the MongoDB driver's legacy deserialization path. Applications that query nested fields inside `WorkflowInstance.Data` should account for the new string representation.
 
-To eliminate these limitations, you can use a direct object -> BSON serialization and utilize all serialization possibilities that MongoDb driver provides. You can read more in the [MongoDb CSharp documentation](https://mongodb.github.io/mongo-csharp-driver/1.11/serialization/).
-To enable direct serialization you need to register a class map for you state class somewhere in your startup process before you run `WorkflowHost`.
-
-```C#
-private void RunWorkflow()
-{
-    var host = this._serviceProvider.GetService<IWorkflowHost>();
-    if (host == null)
-    {
-        return;
-    }
-
-    if (!BsonClassMap.IsClassMapRegistered(typeof(MyWorkflowState)))
-    {
-        BsonClassMap.RegisterClassMap<MyWorkflowState>(cm =>
-        {
-            cm.AutoMap();
-        });
-    }
-
-    host.RegisterWorkflow<MyWorkflow, MyWorkflowState>();
-
-    host.Start();
-}
-
-```
+Register a custom serializer before `AddWorkflow` if you need different JSON behavior. Class maps for the workflow state type do not change the new JSON string representation.

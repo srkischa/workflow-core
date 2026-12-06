@@ -4,11 +4,10 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 using WorkflowCore.Interface;
 using WorkflowCore.Models;
 using WorkflowCore.Models.Search;
+using System.Text.Json;
 
 namespace WebApiSample.Controllers
 {
@@ -20,13 +19,15 @@ namespace WebApiSample.Controllers
         private readonly IWorkflowRegistry _registry;
         private readonly IPersistenceProvider _workflowStore;
         private readonly ISearchIndex _searchService;
+        private readonly IWorkflowSerializer _serializer;
 
-        public WorkflowsController(IWorkflowController workflowService, ISearchIndex searchService, IWorkflowRegistry registry, IPersistenceProvider workflowStore)
+        public WorkflowsController(IWorkflowController workflowService, ISearchIndex searchService, IWorkflowRegistry registry, IPersistenceProvider workflowStore, IWorkflowSerializer serializer)
         {
             _workflowService = workflowService;
             _workflowStore = workflowStore;
             _registry = registry;
             _searchService = searchService;
+            _serializer = serializer ?? throw new ArgumentNullException(nameof(serializer));
         }
         
         [HttpGet]
@@ -60,17 +61,16 @@ namespace WebApiSample.Controllers
 
         [HttpPost("{id}")]
         [HttpPost("{id}/{version}")]
-        public async Task<IActionResult> Post(string id, int? version, string reference, [FromBody]JObject data)
+        public async Task<IActionResult> Post(string id, int? version, string reference, [FromBody]JsonElement? data)
         {
             string workflowId = null;
             var def = _registry.GetDefinition(id, version);
             if (def == null)
                 return BadRequest(String.Format("Workflow defintion {0} for version {1} not found", id, version));
 
-            if ((data != null) && (def.DataType != null))
+            if (data.HasValue && data.Value.ValueKind != JsonValueKind.Null && def.DataType != null)
             {
-                var dataStr = JsonConvert.SerializeObject(data);
-                var dataObj = JsonConvert.DeserializeObject(dataStr, def.DataType);
+                var dataObj = _serializer.Deserialize(data.Value.GetRawText(), def.DataType);
                 workflowId = await _workflowService.StartWorkflow(id, version, dataObj, reference);
             }
             else

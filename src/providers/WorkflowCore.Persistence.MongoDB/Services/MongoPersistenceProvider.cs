@@ -11,6 +11,7 @@ using MongoDB.Bson.Serialization.Serializers;
 using MongoDB.Driver.Linq;
 using Microsoft.Extensions.Logging;
 using WorkflowCore.Interface;
+using WorkflowCore.Services;
 using WorkflowCore.Models;
 using System.Threading;
 
@@ -21,15 +22,27 @@ namespace WorkflowCore.Persistence.MongoDB.Services
         internal const string WorkflowCollectionName = "wfc.workflows";
         private readonly IMongoDatabase _database;
         private readonly ILogger _logger;
+        private static bool _classMapsConfigured;
+        private static readonly object _classMapLock = new object();
 
         public MongoPersistenceProvider(IMongoDatabase database, ILoggerFactory logFactory)
+            : this(database, logFactory, new SystemTextJsonWorkflowSerializer())
+        {
+        }
+
+        public MongoPersistenceProvider(IMongoDatabase database, ILoggerFactory logFactory, IWorkflowSerializer serializer)
         {
             _database = database;
             _logger = logFactory.CreateLogger<MongoPersistenceProvider>();
+            ConfigureClassMaps(serializer ?? throw new ArgumentNullException(nameof(serializer)));
         }
 
-        static MongoPersistenceProvider()
+        private static void ConfigureClassMaps(IWorkflowSerializer serializer)
         {
+            lock (_classMapLock)
+            {
+                if (_classMapsConfigured)
+                    return;
             ConventionRegistry.Register(
                 "workflow.conventions",
                 new ConventionPack
@@ -42,7 +55,7 @@ namespace WorkflowCore.Persistence.MongoDB.Services
                 x.MapIdProperty(y => y.Id)
                     .SetIdGenerator(new StringObjectIdGenerator());
                 x.MapProperty(y => y.Data)
-                    .SetSerializer(new DataObjectSerializer());
+                    .SetSerializer(new DataObjectSerializer(serializer));
                 x.MapProperty(y => y.Description);
                 x.MapProperty(y => y.Reference);
                 x.MapProperty(y => y.WorkflowDefinitionId);
@@ -87,6 +100,9 @@ namespace WorkflowCore.Persistence.MongoDB.Services
             BsonClassMap.RegisterClassMap<IteratorPersistenceData>(x => x.AutoMap());
             BsonClassMap.RegisterClassMap<ScheduledCommand>(x => x.AutoMap())
                 .SetIgnoreExtraElements(true);
+
+                _classMapsConfigured = true;
+            }
         }
 
         private static bool indexesCreated = false;

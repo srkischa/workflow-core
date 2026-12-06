@@ -7,6 +7,7 @@ using Microsoft.Extensions.ObjectPool;
 using WorkflowCore.Primitives;
 using WorkflowCore.Services.BackgroundTasks;
 using WorkflowCore.Services.ErrorHandlers;
+using WorkflowCore.Services;
 
 namespace Microsoft.Extensions.DependencyInjection
 {
@@ -19,6 +20,8 @@ namespace Microsoft.Extensions.DependencyInjection
 
             var options = new WorkflowOptions(services);
             setupAction?.Invoke(options);
+            if (!services.Any(x => x.ServiceType == typeof(IWorkflowSerializer)))
+                services.AddSingleton<IWorkflowSerializer, SystemTextJsonWorkflowSerializer>();
             services.AddSingleton<ISingletonMemoryProvider, MemoryPersistenceProvider>();
             if (!services.Any(x => x.ServiceType == typeof(IWorkflowPurger)))
             {

@@ -7,7 +7,8 @@ using Amazon.Kinesis;
 using Amazon.Kinesis.Model;
 using Amazon.Runtime;
 using Microsoft.Extensions.Logging;
-using Newtonsoft.Json;
+using System.Text;
+using WorkflowCore.Services;
 using WorkflowCore.Interface;
 using WorkflowCore.Models.LifeCycleEvents;
 using WorkflowCore.Providers.AWS.Interface;
@@ -20,31 +21,31 @@ namespace WorkflowCore.Providers.AWS.Services
         private Queue<Action<LifeCycleEvent>> _deferredSubscribers = new Queue<Action<LifeCycleEvent>>();
         private readonly string _streamName;
         private readonly string _appName;
-        private readonly JsonSerializer _serializer;
+        private readonly IWorkflowSerializer _serializer;
         private readonly IKinesisStreamConsumer _consumer;
         private readonly AmazonKinesisClient _client;
         private readonly int _defaultShardCount = 1;
         private bool _started = false;
 
         public KinesisProvider(AmazonKinesisClient kinesisClient, string appName, string streamName, IKinesisStreamConsumer consumer, ILoggerFactory logFactory)
+            : this(kinesisClient, appName, streamName, consumer, logFactory, new SystemTextJsonWorkflowSerializer())
         {
+        }
+
+        public KinesisProvider(AmazonKinesisClient kinesisClient, string appName, string streamName, IKinesisStreamConsumer consumer, ILoggerFactory logFactory, IWorkflowSerializer serializer)
+        {
+            _serializer = serializer ?? throw new ArgumentNullException(nameof(serializer));
             _logger = logFactory.CreateLogger(GetType());
             _appName = appName;
             _streamName = streamName;
             _consumer = consumer;
-            _serializer = new JsonSerializer();            
-            _serializer.TypeNameHandling = TypeNameHandling.All;
             _client = kinesisClient;
         }
 
         public async Task PublishNotification(LifeCycleEvent evt)
         {
-            using (var stream = new MemoryStream())
+            using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(_serializer.Serialize(evt, typeof(LifeCycleEvent))))
             {
-                var writer = new StreamWriter(stream);                
-                _serializer.Serialize(writer, evt);
-                writer.Flush();
-
                 var response = await _client.PutRecordAsync(new PutRecordRequest
                 {
                     StreamName = _streamName,
@@ -132,8 +133,8 @@ namespace WorkflowCore.Providers.AWS.Services
         {
             using (var strm = new StreamReader(record.Data))
             {
-                var evt = _serializer.Deserialize(new JsonTextReader(strm));
-                action(evt as LifeCycleEvent);
+                var evt = _serializer.Deserialize<LifeCycleEvent>(strm.ReadToEnd());
+                action(evt);
             }
         }
     }

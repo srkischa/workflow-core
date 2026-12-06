@@ -1,5 +1,5 @@
 ﻿using System;
-using Newtonsoft.Json;
+using WorkflowCore.Interface;
 using WorkflowCore.Models;
 
 namespace WorkflowCore.Providers.Azure.Models
@@ -28,9 +28,7 @@ namespace WorkflowCore.Providers.Azure.Models
 
         public DateTime? ExternalTokenExpiry { get; set; }
 
-        private static JsonSerializerSettings SerializerSettings = new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.All };
-
-        public static PersistedSubscription FromInstance(EventSubscription instance)
+        public static PersistedSubscription FromInstance(EventSubscription instance, IWorkflowSerializer serializer)
         {
             return new PersistedSubscription
             {
@@ -44,11 +42,11 @@ namespace WorkflowCore.Providers.Azure.Models
                 StepId = instance.StepId,
                 SubscribeAsOf = instance.SubscribeAsOf,
                 WorkflowId = instance.WorkflowId,
-                SubscriptionData = JsonConvert.SerializeObject(instance.SubscriptionData, SerializerSettings),
+                SubscriptionData = serializer.Serialize(instance.SubscriptionData),
             };
         }
 
-        public static EventSubscription ToInstance(PersistedSubscription instance)
+        public static EventSubscription ToInstance(PersistedSubscription instance, IWorkflowSerializer serializer)
         {
             return new EventSubscription
             {
@@ -62,7 +60,7 @@ namespace WorkflowCore.Providers.Azure.Models
                 StepId = instance.StepId,
                 SubscribeAsOf = instance.SubscribeAsOf,
                 WorkflowId = instance.WorkflowId,
-                SubscriptionData = JsonConvert.DeserializeObject(instance.SubscriptionData, SerializerSettings),
+                SubscriptionData = serializer.Deserialize(instance.SubscriptionData, typeof(object)),
             };
         }
     }

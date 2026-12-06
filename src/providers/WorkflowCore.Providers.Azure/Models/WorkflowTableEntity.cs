@@ -1,7 +1,7 @@
 using System;
 using Azure;
 using Azure.Data.Tables;
-using Newtonsoft.Json;
+using WorkflowCore.Interface;
 using WorkflowCore.Models;
 
 namespace WorkflowCore.Providers.Azure.Models
@@ -24,9 +24,7 @@ namespace WorkflowCore.Providers.Azure.Models
         public DateTime CreateTime { get; set; }
         public DateTime? CompleteTime { get; set; }
 
-        private static JsonSerializerSettings SerializerSettings = new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.All };
-
-        public static WorkflowTableEntity FromInstance(WorkflowInstance instance)
+        public static WorkflowTableEntity FromInstance(WorkflowInstance instance, IWorkflowSerializer serializer)
         {
             return new WorkflowTableEntity
             {
@@ -40,15 +38,15 @@ namespace WorkflowCore.Providers.Azure.Models
                 Status = (int)instance.Status,
                 CreateTime = EnsureUtc(instance.CreateTime),
                 CompleteTime = instance.CompleteTime.HasValue ? EnsureUtc(instance.CompleteTime.Value) : (DateTime?)null,
-                Data = JsonConvert.SerializeObject(instance.Data, SerializerSettings),
-                ExecutionPointers = JsonConvert.SerializeObject(instance.ExecutionPointers, SerializerSettings),
+                Data = serializer.Serialize(instance.Data),
+                ExecutionPointers = serializer.Serialize(instance.ExecutionPointers),
             };
         }
 
         private static DateTime EnsureUtc(DateTime dt) =>
             dt.Kind == DateTimeKind.Utc ? dt : DateTime.SpecifyKind(dt, DateTimeKind.Utc);
 
-        public static WorkflowInstance ToInstance(WorkflowTableEntity entity)
+        public static WorkflowInstance ToInstance(WorkflowTableEntity entity, IWorkflowSerializer serializer)
         {
             return new WorkflowInstance
             {
@@ -61,8 +59,8 @@ namespace WorkflowCore.Providers.Azure.Models
                 Status = (WorkflowStatus)entity.Status,
                 CreateTime = entity.CreateTime,
                 CompleteTime = entity.CompleteTime,
-                Data = JsonConvert.DeserializeObject(entity.Data, SerializerSettings),
-                ExecutionPointers = JsonConvert.DeserializeObject<ExecutionPointerCollection>(entity.ExecutionPointers, SerializerSettings),
+                Data = serializer.Deserialize(entity.Data, typeof(object)),
+                ExecutionPointers = serializer.Deserialize<ExecutionPointerCollection>(entity.ExecutionPointers),
             };
         }
     }

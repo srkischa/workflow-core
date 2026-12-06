@@ -3,7 +3,6 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using Newtonsoft.Json;
 using WorkflowCore.Exceptions;
 using WorkflowCore.Interface;
 using WorkflowCore.Models;
@@ -16,13 +15,20 @@ namespace WorkflowCore.Services
         private readonly IDistributedLockProvider _lockProvider;
         private readonly IDateTimeProvider _dateTimeProvider;
         private readonly IWorkflowController _workflowController;
+        private readonly IWorkflowSerializer _serializer;
 
         public ActivityController(ISubscriptionRepository subscriptionRepository, IWorkflowController workflowController, IDateTimeProvider dateTimeProvider, IDistributedLockProvider lockProvider)
+            : this(subscriptionRepository, workflowController, dateTimeProvider, lockProvider, new SystemTextJsonWorkflowSerializer())
+        {
+        }
+
+        public ActivityController(ISubscriptionRepository subscriptionRepository, IWorkflowController workflowController, IDateTimeProvider dateTimeProvider, IDistributedLockProvider lockProvider, IWorkflowSerializer serializer)
         {
             _subscriptionRepository = subscriptionRepository;
             _dateTimeProvider = dateTimeProvider;
             _lockProvider = lockProvider;
             _workflowController = workflowController;
+            _serializer = serializer ?? throw new ArgumentNullException(nameof(serializer));
         }
         
         public async Task<PendingActivity> GetPendingActivity(string activityName, string workerId, TimeSpan? timeout = null)
@@ -52,7 +58,7 @@ namespace WorkflowCore.Services
                 var token = Token.Create(subscription.Id, subscription.EventKey);
                 var result = new PendingActivity
                 {
-                    Token = token.Encode(),
+                    Token = token.Encode(_serializer),
                     ActivityName = subscription.EventKey,
                     Parameters = subscription.SubscriptionData,
                     TokenExpiry = DateTime.SpecifyKind(DateTime.MaxValue, DateTimeKind.Utc)
@@ -73,7 +79,7 @@ namespace WorkflowCore.Services
 
         public async Task ReleaseActivityToken(string token)
         {
-            var tokenObj = Token.Decode(token);
+            var tokenObj = Token.Decode(token, _serializer);
             await _subscriptionRepository.ClearSubscriptionToken(tokenObj.SubscriptionId, token);
         }
 
@@ -97,7 +103,7 @@ namespace WorkflowCore.Services
 
         private async Task SubmitActivityResult(string token, ActivityResult result)
         {
-            var tokenObj = Token.Decode(token);
+            var tokenObj = Token.Decode(token, _serializer);
             var sub = await _subscriptionRepository.GetSubscription(tokenObj.SubscriptionId);
             if (sub == null)
                 throw new NotFoundException();
@@ -116,9 +122,9 @@ namespace WorkflowCore.Services
             public string ActivityName { get; set; }
             public string Nonce { get; set; }
 
-            public string Encode()
+            public string Encode(IWorkflowSerializer serializer)
             {
-                var json = JsonConvert.SerializeObject(this);
+                var json = serializer.Serialize(this);
                 return Convert.ToBase64String(Encoding.UTF8.GetBytes(json));
             }
 
@@ -132,11 +138,11 @@ namespace WorkflowCore.Services
                 };
             }
 
-            public static Token Decode(string encodedToken)
+            public static Token Decode(string encodedToken, IWorkflowSerializer serializer)
             {
                 var raw = Convert.FromBase64String(encodedToken);
                 var json = Encoding.UTF8.GetString(raw);
-                return JsonConvert.DeserializeObject<Token>(json);
+                return serializer.Deserialize<Token>(json);
             }
         }
     }

@@ -6,7 +6,6 @@ using System.Linq.Dynamic.Core;
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Text.RegularExpressions;
-using Newtonsoft.Json.Linq;
 using WorkflowCore.Interface;
 using WorkflowCore.Models;
 using WorkflowCore.Primitives;
@@ -19,6 +18,7 @@ namespace WorkflowCore.Services.DefinitionStorage
     {
         private readonly IWorkflowRegistry _registry;
         private readonly ITypeResolver _typeResolver;
+        private readonly IWorkflowSerializer _serializer;
         
         // ParsingConfig to allow access to commonly used .NET methods like object.Equals
         private static readonly ParsingConfig ParsingConfig = new ParsingConfig
@@ -55,9 +55,20 @@ namespace WorkflowCore.Services.DefinitionStorage
         }
 
         public DefinitionLoader(IWorkflowRegistry registry, ITypeResolver typeResolver)
+            : this(registry, typeResolver, new SystemTextJsonWorkflowSerializer())
+        {
+        }
+
+        public DefinitionLoader(IWorkflowRegistry registry, ITypeResolver typeResolver, IWorkflowSerializer serializer)
         {
             _registry = registry;
             _typeResolver = typeResolver;
+            _serializer = serializer ?? throw new ArgumentNullException(nameof(serializer));
+        }
+
+        public WorkflowDefinition LoadDefinition(string source)
+        {
+            return LoadDefinition(source, json => _serializer.Deserialize<DefinitionSourceV1>(json));
         }
 
         public WorkflowDefinition LoadDefinition(string source, Func<string, DefinitionSourceV1> deserializer)
@@ -510,77 +521,118 @@ namespace WorkflowCore.Services.DefinitionStorage
             return acn;
         }
 
-        private static Action<IStepBody, object, IStepExecutionContext> BuildObjectInputAction(KeyValuePair<string, object> input, ParameterExpression dataParameter, ParameterExpression contextParameter, ParameterExpression environmentVarsParameter, PropertyInfo stepProperty)
+        private Action<IStepBody, object, IStepExecutionContext> BuildObjectInputAction(KeyValuePair<string, object> input, ParameterExpression dataParameter, ParameterExpression contextParameter, ParameterExpression environmentVarsParameter, PropertyInfo stepProperty)
         {
             // Pre-compile all @-prefixed property expressions at definition load time
             var compiledExpressions = new Dictionary<string, Delegate>();
-            var templateObj = JObject.FromObject(input.Value);
-            var scanStack = new Stack<JObject>();
-            scanStack.Push(templateObj);
+            ScanInputGraph(CloneInputGraph(input.Value));
 
-            while (scanStack.Count > 0)
+            void ScanInputGraph(object node)
             {
-                var subobj = scanStack.Pop();
-                foreach (var prop in subobj.Properties())
+                if (node is IDictionary<string, object> dictionary)
                 {
-                    if (prop.Name.StartsWith("@"))
+                    foreach (var prop in dictionary)
                     {
-                        var exprText = prop.Value.ToString();
-                        if (!compiledExpressions.ContainsKey(exprText))
+                        if (prop.Key.StartsWith("@"))
                         {
-                            LambdaExpression sourceExpr;
-                            try
+                            var exprText = Convert.ToString(prop.Value);
+                            if (!compiledExpressions.ContainsKey(exprText))
                             {
-                                sourceExpr = DynamicExpressionParser.ParseLambda(ParsingConfig, false, new[] { dataParameter, contextParameter, environmentVarsParameter }, typeof(object), TransformExpression(exprText));
+                                LambdaExpression sourceExpr;
+                                try
+                                {
+                                    sourceExpr = DynamicExpressionParser.ParseLambda(ParsingConfig, false, new[] { dataParameter, contextParameter, environmentVarsParameter }, typeof(object), TransformExpression(exprText));
+                                }
+                                catch (Exception ex) when (ex is System.Linq.Dynamic.Core.Exceptions.ParseException || ex is InvalidOperationException)
+                                {
+                                    throw new WorkflowDefinitionLoadException($"Error parsing input expression '{exprText}': {ex.Message}", ex);
+                                }
+                                compiledExpressions[exprText] = sourceExpr.Compile();
                             }
-                            catch (Exception ex) when (ex is System.Linq.Dynamic.Core.Exceptions.ParseException || ex is InvalidOperationException)
-                            {
-                                throw new WorkflowDefinitionLoadException($"Error parsing input expression '{exprText}': {ex.Message}", ex);
-                            }
-                            compiledExpressions[exprText] = sourceExpr.Compile();
                         }
+                        else
+                            ScanInputGraph(prop.Value);
                     }
                 }
-
-                foreach (var child in subobj.Children<JObject>())
-                    scanStack.Push(child);
+                else if (node is IEnumerable items && !(node is string))
+                {
+                    foreach (var item in items)
+                        ScanInputGraph(item);
+                }
             }
 
             void acn(IStepBody pStep, object pData, IStepExecutionContext pContext)
             {
-                var stack = new Stack<JObject>();
-                var destObj = JObject.FromObject(input.Value);
-                stack.Push(destObj);
+                var destination = CloneInputGraph(input.Value);
+                ResolveInputGraph(destination);
+                var serialized = _serializer.Serialize(destination, destination?.GetType() ?? typeof(object));
+                stepProperty.SetValue(pStep, _serializer.Deserialize(serialized, stepProperty.PropertyType));
 
-                while (stack.Count > 0)
+                void ResolveInputGraph(object node)
                 {
-                    var subobj = stack.Pop();
-                    foreach (var prop in subobj.Properties().ToList())
+                    if (node is IDictionary<string, object> dictionary)
                     {
-                        if (prop.Name.StartsWith("@"))
+                        foreach (var key in dictionary.Keys.ToList())
                         {
-                            var exprText = prop.Value.ToString();
-                            object resolvedValue;
-                            try
+                            if (key.StartsWith("@"))
                             {
-                                resolvedValue = compiledExpressions[exprText].DynamicInvoke(pData, pContext, Environment.GetEnvironmentVariables());
+                                var exprText = Convert.ToString(dictionary[key]);
+                                object resolvedValue;
+                                try
+                                {
+                                    resolvedValue = compiledExpressions[exprText].DynamicInvoke(pData, pContext, Environment.GetEnvironmentVariables());
+                                }
+                                catch (TargetInvocationException ex)
+                                {
+                                    throw new InvalidOperationException("Error evaluating expression for step property.", ex.InnerException ?? ex);
+                                }
+
+                                dictionary.Remove(key);
+                                dictionary[key.TrimStart('@')] = resolvedValue;
                             }
-                            catch (TargetInvocationException ex)
+                            else
                             {
-                                throw new InvalidOperationException($"Error evaluating expression for step property.", ex.InnerException ?? ex);
+                                ResolveInputGraph(dictionary[key]);
                             }
-                            subobj.Remove(prop.Name);
-                            subobj.Add(prop.Name.TrimStart('@'), JToken.FromObject(resolvedValue));
                         }
                     }
-
-                    foreach (var child in subobj.Children<JObject>())
-                        stack.Push(child);
+                    else if (node is IList list)
+                    {
+                        foreach (var item in list)
+                            ResolveInputGraph(item);
+                    }
                 }
-
-                stepProperty.SetValue(pStep, destObj);
             }
             return acn;
+        }
+
+        private static object CloneInputGraph(object value)
+        {
+            if (value is IDictionary<string, object> dictionary)
+            {
+                var copy = new Dictionary<string, object>();
+                foreach (var item in dictionary)
+                    copy[item.Key] = CloneInputGraph(item.Value);
+                return copy;
+            }
+
+            if (value is IDictionary untypedDictionary)
+            {
+                var copy = new Dictionary<string, object>();
+                foreach (DictionaryEntry item in untypedDictionary)
+                    copy[Convert.ToString(item.Key)] = CloneInputGraph(item.Value);
+                return copy;
+            }
+
+            if (value is IEnumerable items && !(value is string))
+            {
+                var copy = new List<object>();
+                foreach (var item in items)
+                    copy.Add(CloneInputGraph(item));
+                return copy;
+            }
+
+            return value;
         }
 
     }

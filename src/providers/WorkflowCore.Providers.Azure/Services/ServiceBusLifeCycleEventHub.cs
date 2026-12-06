@@ -1,12 +1,11 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Azure.Core;
 using Azure.Messaging.ServiceBus;
 using Microsoft.Extensions.Logging;
-using Newtonsoft.Json;
+using WorkflowCore.Services;
 using WorkflowCore.Interface;
 using WorkflowCore.Models.LifeCycleEvents;
 
@@ -20,18 +19,25 @@ namespace WorkflowCore.Providers.Azure.Services
         private readonly ServiceBusProcessor _processor;
 
         private readonly ICollection<Action<LifeCycleEvent>> _subscribers = new HashSet<Action<LifeCycleEvent>>();
-        private readonly JsonSerializerSettings _serializerSettings = new JsonSerializerSettings
-        {
-            TypeNameHandling = TypeNameHandling.All,
-            ReferenceLoopHandling = ReferenceLoopHandling.Error,
-        };
+        private readonly IWorkflowSerializer _serializer;
 
         public ServiceBusLifeCycleEventHub(
             string connectionString,
             string topicName,
             string subscriptionName,
             ILoggerFactory logFactory)
+            : this(connectionString, topicName, subscriptionName, logFactory, new SystemTextJsonWorkflowSerializer())
         {
+        }
+
+        public ServiceBusLifeCycleEventHub(
+            string connectionString,
+            string topicName,
+            string subscriptionName,
+            ILoggerFactory logFactory,
+            IWorkflowSerializer serializer)
+        {
+            _serializer = serializer ?? throw new ArgumentNullException(nameof(serializer));
             var client = new ServiceBusClient(connectionString);
             _sender = client.CreateSender(topicName);
             _receiver = client.CreateReceiver(topicName, subscriptionName);
@@ -48,7 +54,19 @@ namespace WorkflowCore.Providers.Azure.Services
             string topicName,
             string subscriptionName,
             ILoggerFactory logFactory)
+            : this(fullyQualifiedNamespace, tokenCredential, topicName, subscriptionName, logFactory, new SystemTextJsonWorkflowSerializer())
         {
+        }
+
+        public ServiceBusLifeCycleEventHub(
+            string fullyQualifiedNamespace,
+            TokenCredential tokenCredential,
+            string topicName,
+            string subscriptionName,
+            ILoggerFactory logFactory,
+            IWorkflowSerializer serializer)
+        {
+            _serializer = serializer ?? throw new ArgumentNullException(nameof(serializer));
             var client = new ServiceBusClient(fullyQualifiedNamespace, tokenCredential);
             _sender = client.CreateSender(topicName);
             _receiver = client.CreateReceiver(topicName, subscriptionName);
@@ -61,7 +79,7 @@ namespace WorkflowCore.Providers.Azure.Services
 
         public async Task PublishNotification(LifeCycleEvent evt)
         {
-            var payload = JsonConvert.SerializeObject(evt, _serializerSettings);
+            var payload = _serializer.Serialize(evt, typeof(LifeCycleEvent));
             var message = new ServiceBusMessage(payload);
             await _sender.SendMessageAsync(message);
         }
@@ -90,8 +108,7 @@ namespace WorkflowCore.Providers.Azure.Services
             try
             {
                 var payload = args.Message.Body.ToString();
-                var evt = JsonConvert.DeserializeObject<LifeCycleEvent>(
-                    payload, _serializerSettings);
+                var evt = _serializer.Deserialize<LifeCycleEvent>(payload);
 
                 NotifySubscribers(evt);
 

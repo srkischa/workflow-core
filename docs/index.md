@@ -2,7 +2,7 @@
 
 Workflow Core is a lightweight workflow engine for long-running processes with multiple tasks that need to track state. It supports pluggable persistence and concurrency providers for multi-node clusters.
 
-This fork is being modernized for .NET 10 and .NET 11, with .NET Standard 2.0 support being removed. The JSON migration is planned to use `System.Text.Json` by default while allowing applications to replace the serializer through dependency injection. These changes are in progress; see the [modernization notes](../MODERNIZATION.md) for status and compatibility details.
+This fork targets .NET 10 and .NET 11, enables nullable reference analysis, and centrally manages package versions. It uses `System.Text.Json` by default through a replaceable `IWorkflowSerializer` dependency. See the [modernization notes](../MODERNIZATION.md) for status and the [persistence guide](persistence.md) for serializer registration and compatibility details.
 
 ## Installing
 
